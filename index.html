@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Commercial Layer Production Planner</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font -->
+    <style>
+        @import url('https://fonts.fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+        }
+        /* Custom scrollbar for better look (Teal) */
+        #results-container::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        #results-container::-webkit-scrollbar-thumb {
+            background-color: #2dd4bf; /* Teal-400 */
+            border-radius: 4px;
+        }
+        #results-container::-webkit-scrollbar-track {
+            background-color: #f0fdfa; /* Light Teal background */
+        }
+        .card-shadow {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        /* Print Styles for clean report export */
+        @media print {
+            header, form, #download-btn-wrapper, .tab-navigation {
+                display: none !important;
+            }
+            body {
+                background-color: white !important;
+                margin: 0;
+                padding: 0;
+            }
+            .max-w-6xl {
+                max-width: 100% !important;
+            }
+            .print\:break-inside-avoid {
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- Header (Teal Background) -->
+        <header class="text-center py-6 bg-teal-700 text-white rounded-t-xl card-shadow">
+            <h1 class="text-3xl font-extrabold tracking-tight md:text-4xl">Commercial Layer Production Planner</h1>
+            <p class="mt-2 text-teal-200 text-sm md:text-base">Plan your pullet rearing phase and forecast egg production for a full cycle.</p>
+            <!-- Developer Name Added Here -->
+            <p class="mt-1 text-sm font-semibold text-teal-300">Developed by: MD AKRAMUL HAQUE, BCS (LIVESTOCK), DLS, BANGLADESH</p>
+        </header>
+
+        <!-- Main Content Wrapper -->
+        <div class="bg-white p-6 md:p-8 rounded-b-xl mb-8 card-shadow">
+            
+            <!-- Tab Navigation (Teal Theme) -->
+            <div class="flex border-b border-gray-200 mb-6 tab-navigation">
+                <button id="tab-layer" onclick="showTab('layer')" class="px-6 py-2 text-sm font-medium border-r border-gray-200 focus:outline-none transition-colors duration-150 text-white bg-teal-600 rounded-tl-lg hover:bg-teal-700">Production Plan</button>
+                <button id="tab-feed-specs" onclick="showTab('feed-specs')" class="px-6 py-2 text-sm font-medium text-gray-700 focus:outline-none transition-colors duration-150 hover:bg-gray-100">Feed Specs</button>
+                <button id="tab-feed-mixer" onclick="showTab('feed-mixer')" class="px-6 py-2 text-sm font-medium text-gray-700 focus:outline-none transition-colors duration-150 hover:bg-gray-100">Feed Mixer</button>
+                 <button id="tab-lighting" onclick="showTab('lighting')" class="px-6 py-2 text-sm font-medium text-gray-700 focus:outline-none transition-colors duration-150 hover:bg-gray-100">Lighting Program</button>
+                 <button id="tab-environment" onclick="showTab('environment')" class="px-6 py-2 text-sm font-medium text-gray-700 focus:outline-none transition-colors duration-150 hover:bg-gray-100">Environmental Monitor</button>
+                <button id="tab-disease-guide" onclick="showTab('disease-guide')" class="px-6 py-2 text-sm font-medium text-gray-700 focus:outline-none transition-colors duration-150 hover:bg-gray-100 rounded-tr-lg">Disease Guide</button>
+            </div>
+
+            <!-- Tab Content: Production Planner -->
+            <div id="layer-tab-content" class="tab-content">
+                <form id="layerPlannerForm" class="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
+                    <h3 class="md:col-span-4 text-xl font-bold text-gray-700 border-b pb-2 mb-4">Layer Flock Details (Pullet Phase)</h3>
+                    <!-- Flock Size Input -->
+                    <div class="md:col-span-1">
+                        <label for="l_numChicks" class="block text-sm font-medium text-gray-700 mb-2">Number of Day-Old Chicks (Flock Size)</label>
+                        <input type="number" id="l_numChicks" min="1" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150" placeholder="e.g., 10000">
+                        <p id="l_chicksError" class="text-red-500 text-xs mt-1 hidden">Please enter a valid number (min 1).</p>
+                    </div>
+
+                    <!-- Received Date Input -->
+                    <div class="md:col-span-1">
+                        <label for="l_startDate" class="block text-sm font-medium text-gray-700 mb-2">Chicks Received Date (Start Date)</label>
+                        <input type="date" id="l_startDate" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150">
+                        <p id="l_dateError" class="text-red-500 text-xs mt-1 hidden">Please select today's date or a future date.</p>
+                    </div>
+                    
+                    <!-- Target Weight Input -->
+                    <div class="md:col-span-1">
+                        <label for="l_targetWeightGrams" class="block text-sm font-medium text-gray-700 mb-2">Target Body Weight at 20 Weeks (g)</label>
+                        <input type="number" id="l_targetWeightGrams" min="1000" step="10" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150" placeholder="e.g., 1580 (Novogen Target)">
+                        <p id="l_weightError" class="text-red-500 text-xs mt-1 hidden">Please enter a valid target weight (min 1000g).</p>
+                    </div>
+
+                    <!-- Calculate Button (Teal) -->
+                    <button type="submit" id="l_generateBtn" class="w-full h-11 px-4 py-3 bg-teal-600 text-white font-semibold rounded-lg hover:bg-teal-700 transition duration-200 transform hover:scale-[1.01] shadow-md hover:shadow-lg flex items-center justify-center col-span-1 md:col-span-1">
+                        <span id="l_btnText">Generate Layer Plan</span>
+                        <div id="l_btnSpinner" class="loading-spinner ml-2 hidden"></div>
+                    </button>
+                </form>
+                
+                <!-- Financial Inputs (Layer) -->
+                <div class="mt-6 pt-4 border-t border-gray-200">
+                    <div class="flex items-center mb-4">
+                        <input type="checkbox" id="l_includeCosts" class="h-4 w-4 text-teal-600 focus:ring-teal-500 border-gray-300 rounded" checked>
+                        <label for="l_includeCosts" class="ml-2 block text-sm font-semibold text-gray-700">Include P&L and Cycle Analysis (72 Weeks)</label>
+                    </div>
+                    
+                    <div id="l_financialInputs" class="grid grid-cols-1 md:grid-cols-4 gap-6 transition-all duration-300 ease-in-out opacity-100 max-h-96 mt-4">
+                        
+                        <!-- Sale Price (Per Dozen) -->
+                        <div>
+                            <label for="l_salePricePerDozen" class="block text-sm font-medium text-gray-700 mb-2">Sale Price / Dozen Eggs (BDT ৳)</label>
+                            <input type="number" id="l_salePricePerDozen" min="1" step="any" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150" placeholder="e.g., 120">
+                            <p id="l_salePriceError" class="text-red-500 text-xs mt-1 hidden">Required for analysis.</p>
+                        </div>
+
+                        <!-- DOC Cost -->
+                        <div>
+                            <label for="l_docCost" class="block text-sm font-medium text-gray-700 mb-2">Cost of DOC / Bird (BDT ৳)</label>
+                            <input type="number" id="l_docCost" min="1" step="any" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150" placeholder="e.g., 80">
+                            <p id="l_docCostError" class="text-red-500 text-xs mt-1 hidden">Required for analysis.</p>
+                        </div>
+
+                        <!-- Non-Feed Cost -->
+                        <div>
+                            <label for="l_nonFeedCostPerBird" class="block text-sm font-medium text-gray-700 mb-2">Non-Feed Cost / Bird/Cycle (BDT ৳)</label>
+                            <input type="number" id="l_nonFeedCostPerBird" min="0" step="any" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150" placeholder="e.g., 200 (Meds, Labor, etc.)">
+                            <p id="l_nonFeedCostError" class="text-red-500 text-xs mt-1 hidden">Required for analysis.</p>
+                        </div>
+
+                        <!-- Bag Price Input -->
+                        <div>
+                            <label for="l_costPerBagBDT" class="block text-sm font-medium text-gray-700 mb-2">Price Per 50kg Layer Feed Bag (BDT ৳)</label>
+                            <input type="number" id="l_costPerBagBDT" min="1" step="any" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150" placeholder="e.g., 2800">
+                            <p id="l_costPerBagError" class="text-red-500 text-xs mt-1 hidden">Required for analysis.</p>
+                        </div>
+
+                        <!-- Mortality Input (Pullet/Layer Cycle) -->
+                        <div class="md:col-span-1">
+                            <label for="l_mortalityRate" class="block text-sm font-medium text-gray-700 mb-2">Total Mortality Rate (%) - Target 72 Wk</label>
+                            <input type="number" id="l_mortalityRate" min="0" max="100" step="0.1" value="8.0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150" placeholder="e.g., 8.0">
+                            <p id="l_mortalityError" class="text-red-500 text-xs mt-1 hidden">Please enter a valid rate (0-100).</p>
+                        </div>
+                        
+                        <!-- EGG PER HEN HOUSED (Target) -->
+                        <div class="md:col-span-1">
+                            <label for="l_eggsPerHenHoused" class="block text-sm font-medium text-gray-700 mb-2">Target Eggs / Hen Housed (EHH - 72 Wk)</label>
+                            <input type="number" id="l_eggsPerHenHoused" min="250" max="400" step="1" value="320" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500 transition duration-150" placeholder="e.g., 320">
+                            <p id="l_ehhError" class="text-red-500 text-xs mt-1 hidden">Please enter a valid EHH target.</p>
+                        </div>
+
+                        <div class="md:col-span-2 flex items-center">
+                            <input type="checkbox" id="l_saveToStorage" class="h-4 w-4 text-teal-600 focus:ring-teal-500 border-gray-300 rounded" checked>
+                            <label for="l_saveToStorage" class="ml-2 block text-sm text-gray-700">Save Flock Details in Browser</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: Feed Formulation Specs -->
+            <div id="feed-specs-tab-content" class="tab-content hidden">
+                <h3 class="text-xl font-bold text-gray-700 border-b pb-2 mb-4">Commercial Layer Feed Specification Targets</h3>
+                <div id="feed-formulation-display" class="space-y-6">
+                    <!-- Dynamic feed cards inserted here -->
+                </div>
+            </div>
+
+            <!-- Tab Content: Feed Mixer Calculator (Reuse structure but update data/targets) -->
+            <div id="feed-mixer-tab-content" class="tab-content hidden">
+                <h3 class="text-xl font-bold text-gray-700 border-b pb-2 mb-4">Dynamic Layer Feed Formulation Calculator</h3>
+                <p class="text-sm text-gray-600 mb-6">
+                    Enter the local nutritional profile and cost (BDT/kg) of your ingredients. Load a suggested mix or manually adjust percentages to achieve your targets.
+                </p>
+
+                <!-- Target and Suggested Mix Section (UPDATED) -->
+                <div class="bg-indigo-100 p-4 rounded-xl border border-indigo-300 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+                    <!-- CP Target -->
+                    <div>
+                        <label for="mix-target-cp" class="block text-xs font-medium text-indigo-700 mb-1">Target CP (%)</label>
+                        <input type="number" id="mix-target-cp" min="16" max="22" step="0.1" value="18.0" class="w-full px-3 py-2 border border-indigo-300 rounded-lg text-sm font-semibold" oninput="calculateMix()">
+                    </div>
+                    <!-- ME Target -->
+                    <div>
+                        <label for="mix-target-me" class="block sanded-xs font-medium text-indigo-700 mb-1">Target ME (kcal/kg)</label>
+                        <input type="number" id="mix-target-me" min="2600" max="2950" step="10" value="2850" class="w-full px-3 py-2 border border-indigo-300 rounded-lg text-sm font-semibold" oninput="calculateMix()">
+                    </div>
+                    <!-- Ca Target (NEW) -->
+                    <div>
+                        <label for="mix-target-ca" class="block sanded-xs font-medium text-indigo-700 mb-1">Target Ca (%)</label>
+                        <input type="number" id="mix-target-ca" min="0.95" max="4.80" step="0.05" value="1.00" class="w-full px-3 py-2 border border-indigo-300 rounded-lg text-sm font-semibold" oninput="calculateMix()">
+                    </div>
+                    <!-- P Target (NEW) -->
+                    <div>
+                        <label for="mix-target-p" class="block sanded-xs font-medium text-indigo-700 mb-1">Target Avail. P (%)</label>
+                        <input type="number" id="mix-target-p" min="0.30" max="0.50" step="0.01" value="0.40" class="w-full px-3 py-2 border border-indigo-300 rounded-lg text-sm font-semibold" oninput="calculateMix()">
+                    </div>
+                    <!-- Phase Select -->
+                    <div>
+                       <label for="mix-phase-select" class="block sanded-xs font-medium text-indigo-700 mb-1">Phase Quick-Select</label>
+                        <select id="mix-phase-select" class="w-full px-3 py-2 border border-indigo-300 rounded-lg text-sm font-semibold" onchange="loadTargetPhase()">
+                            <option value="custom">Custom</option>
+                            <option value="chick">Chick Starter (0-5 Wks)</option>
+                            <option value="pullet">Pullet Grower (6-15 Wks)</option>
+                            <option value="prelay">Pre-Lay (16 Wks)</option>
+                            <option value="layer">Layer (2%+) **High Ca**</option>
+                        </select>
+                    </div>
+                    <!-- Load Mix Button -->
+                    <button type="button" onclick="loadSuggestedMix()" class="w-full px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition duration-150 shadow-md transform hover:scale-[1.01] flex items-center justify-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2v2m0-2h4m-4 0H8m-6 4a8 8 0 1016 0 8 8 0 00-16 0zM12 8a4 4 0 100 8 4 4 0 000-8z"></path></svg>
+                        Load Suggested Mix
+                    </button>
+                </div>
+
+                <!-- Ingredient Input Table (UPDATED) -->
+                <div class="overflow-x-auto rounded-xl border border-gray-200">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Ingredient</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Local Cost (BDT/kg)</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Crude Protein (%)</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">ME (kcal/kg)</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Calcium (%)</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Avail. P (%)</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Mix Percentage (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="feed-mixer-inputs" class="bg-white divide-y divide-gray-200">
+                            <!-- Rows populated dynamically here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Summary Section (UPDATED) -->
+                <div class="mt-8 pt-4 border-t-2 border-teal-300">
+                    <h4 class="text-lg font-bold text-gray-700 mb-3">Calculated Mix Analysis</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        
+                        <!-- Achieved Nutrients (CP/ME/Ca/P) -->
+                        <div class="md:col-span-2 p-4 rounded-lg border border-gray-200 bg-white shadow-inner">
+                            <div class="grid grid-cols-2 gap-4 mb-4">
+                                <div id="achieved-cp" class="p-2 border-l-4 border-blue-500">
+                                    <p class="text-sm font-medium text-gray-500">Achieved Crude Protein</p>
+                                    <p class="text-xl font-extrabold text-blue-700">0.00%</p>
+                                </div>
+                                <div id="achieved-me" class="p-2 border-l-4 border-blue-500">
+                                    <p class="text-sm font-medium text-gray-500">Achieved ME</p>
+                                    <p class="text-xl font-extrabold text-blue-700">0 kcal/kg</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Achieved Ca/P (NEW) -->
+                            <div class="grid grid-cols-2 gap-4">
+                                <div id="achieved-ca" class="p-2 border-l-4 border-teal-500">
+                                    <p class="text-sm font-medium text-gray-500">Achieved Calcium</p>
+                                    <p class="text-xl font-extrabold text-teal-700">0.00%</p>
+                                </div>
+                                <div id="achieved-p" class="p-2 border-l-4 border-teal-500">
+                                    <p class="text-sm font-medium text-gray-500">Achieved Avail. P</p>
+                                    <p class="text-xl font-extrabold text-teal-700">0.00%</p>
+                                </div>
+                            </div>
+
+                            <div id="nutrient-alert" class="mt-3 p-2 rounded-lg text-sm font-semibold hidden"></div>
+                        </div>
+
+                        <!-- Cost and Total Percent -->
+                        <div class="md:col-span-2 p-4 rounded-lg border border-gray-200 bg-white shadow-inner">
+                            <p class="text-sm font-medium text-gray-500">Total Mix Percentage:</p>
+                            <p id="total-percent-display" class="text-3xl font-extrabold text-indigo-600">0.00%</p>
+                            <p class="text-sm font-medium text-gray-500 mt-2">Estimated Cost / kg:</p>
+                            <p id="total-cost-display" class="text-2xl font-extrabold text-red-600">৳ 0.00</p>
+                            <div id="percent-alert" class="mt-2 p-2 rounded-lg text-sm font-semibold hidden"></div>
+                        </div>
+                    </div>
+
+                    <!-- Recommendation Section (NEW) -->
+                    <div id="mix-recommendation-panel" class="mt-4 p-4 bg-gray-50 rounded-xl border border-gray-200 hidden">
+                        <h5 class="text-lg font-bold text-gray-700 mb-3 flex items-center">
+                            <svg class="w-5 h-5 mr-2 text-indigo-500" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zm-2 5a1 1 0 011-1h2a1 1 0 110 2h-2a1 1 0 01-1-1z" clip-rule="evenodd"></path></svg>
+                            Adjustment Recommendations
+                        </h5>
+                        <ul id="mix-recommendation-list" class="space-y-2 text-sm">
+                            <!-- Recommendations will be inserted here -->
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+
+             <!-- Tab Content: Lighting Program -->
+            <div id="lighting-tab-content" class="tab-content hidden">
+                <h3 class="text-xl font-bold text-gray-700 border-b pb-2 mb-4">Pullet Photostimulation Program (Light-Controlled House)</h3>
+                 <div class="bg-yellow-50 p-4 rounded-xl border border-yellow-300 mb-6">
+                    <p class="text-sm text-yellow-800 font-semibold">
+                        **Crucial Note:** Light stimulation timing is the primary tool to control **sexual maturity** and **egg size**. Do not increase light duration until the target body weight is reached. This schedule is for a **Light-Controlled Rearing House (&lt;0.5 lux)**.
+                    </p>
+                 </div>
+                <div id="lighting-schedule-display">
+                    <!-- Lighting schedule table inserted here -->
+                </div>
+            </div>
+            
+            <!-- NEW TAB: Environmental Monitor -->
+            <div id="environment-tab-content" class="tab-content hidden">
+                <h3 class="text-xl font-bold text-gray-700 border-b pb-2 mb-4">Manual Environmental Monitor (Heat Stress Calculator)</h3>
+                
+                <form id="environmentMonitorForm" class="grid grid-cols-1 sm:grid-cols-3 gap-6 items-end mb-6">
+                    <!-- Temperature Input -->
+                    <div>
+                        <label for="env_temp" class="block text-sm font-medium text-gray-700 mb-2">House Temperature ($^\circ$C)</label>
+                        <input type="number" id="env_temp" min="15" max="40" step="0.5" value="28.0" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 transition duration-150">
+                    </div>
+                     <!-- Humidity Input -->
+                    <div>
+                        <label for="env_humidity" class="block text-sm font-medium text-gray-700 mb-2">Relative Humidity (%)</label>
+                        <input type="number" id="env_humidity" min="20" max="100" step="1" value="70" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 transition duration-150">
+                    </div>
+                    <!-- Calculate Button -->
+                    <button type="submit" id="env_calculateBtn" class="w-full h-11 px-4 py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition duration-200 shadow-md">
+                        Calculate THI & Recommendations
+                    </button>
+                </form>
+
+                <div id="environmental-results" class="space-y-6">
+                    <div class="text-center p-8 bg-gray-50 rounded-xl text-gray-500 border border-gray-200">
+                         <p class="text-lg font-medium">Enter Temperature and Humidity above to assess the current heat stress level (THI) and receive management advice.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: Layer Disease Guide -->
+            <div id="disease-guide-tab-content" class="tab-content hidden">
+                <h3 class="text-xl font-bold text-gray-700 border-b pb-2 mb-4">Common Layer Diseases in Bangladesh - Guide</h3>
+                
+                <p class="text-sm text-gray-600 mb-6 p-3 bg-teal-50 rounded-lg border border-teal-200">
+                    **Note:** Treatment protocols vary by vet preference and local antimicrobial resistance. Always consult a veterinarian and, ideally, perform **antimicrobial susceptibility tests** before treatment.
+                </p>
+                <div id="disease-guide-display">
+                    <!-- Disease cards inserted here -->
+                </div>
+            </div>
+            
+        </div>
+
+        <!-- Results Container -->
+        <div id="results-container" class="mt-8">
+            <!-- Results will be dynamically inserted here -->
+            <div id="initial-message" class="text-center p-12 bg-white rounded-xl text-gray-500">
+                <svg class="w-12 h-12 mx-auto mb-3 text-teal-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                <p class="text-lg font-medium">Enter the flock size and target weight above to view your personalized 20-week pullet schedule and financial forecast.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // IIFE to encapsulate data and initialization logic for stability
+        (() => {
+            
+            // --- CONSTANTS ---
+            const MAX_DENSITY_KG_PER_M2 = 25; // Max density for layers (kg/m^2)
+            const EGG_PRODUCTION_CYCLE_DAYS = 504; // 72 weeks * 7 days
+            const prefix = 'l_';
+
+            // Feed Formulation Data (Novogen Tinted Specifications)
+            const feedFormulations = {
+                chick: {
+                    label: 'Chick Starter (0-5 Weeks)',
+                    crudeProtein: "20.0-21.0%",
+                    metabolizableEnergy: "2800-2900 kcal/kg",
+                    calcium: "1.00-1.10%", 
+                    availP: "0.45-0.50%", 
+                    targetCP: 20.5, 
+                    targetME: 2850,
+                    targetCa: 1.05, 
+                    targetP: 0.47, 
+                    costPerKg: 0.40,
+                    keyNutrients: "High Dig. Lysine (1.00%), High energy for skeletal development. Crumble/Mash form."
+                },
+                pullet: {
+                    label: 'Pullet Grower (6-10 Weeks)',
+                    crudeProtein: "18.0-19.0%",
+                    metabolizableEnergy: "2900-3000 kcal/kg",
+                    calcium: "1.00-1.10%", 
+                    availP: "0.40-0.45%", 
+                    targetCP: 18.5, 
+                    targetME: 2950,
+                    targetCa: 1.05, 
+                    targetP: 0.42, 
+                    costPerKg: 0.38,
+                    keyNutrients: "Energy adjustment for frame development. Dig. Methionine 0.48% (Novogen Guide)."
+                },
+                developer: {
+                    label: 'Pullet Developer (11-15 Weeks)',
+                    crudeProtein: "16.0-17.0%",
+                    metabolizableEnergy: "2700-2800 kcal/kg",
+                    calcium: "0.95-1.05%", 
+                    availP: "0.37-0.40%", 
+                    targetCP: 16.5, 
+                    targetME: 2750,
+                    targetCa: 1.00, 
+                    targetP: 0.38, 
+                    costPerKg: 0.38,
+                    keyNutrients: "Controlled density/protein. Coarse Mash form. Dig. Lysine 0.67%."
+                },
+                prelay: {
+                    label: 'Pre-Lay (16 Weeks to 2% Lay)',
+                    crudeProtein: "16.0-17.0%",
+                    metabolizableEnergy: "2700-2750 kcal/kg",
+                    calcium: "2.20-2.50%", 
+                    availP: "0.42-0.45%", 
+                    targetCP: 16.5, 
+                    targetME: 2725,
+                    targetCa: 2.30, 
+                    targetP: 0.43, 
+                    costPerKg: 0.39,
+                    keyNutrients: "Elevated Calcium (2.20-2.50%) for medullary bone formation. Dig. Meth & Cys 0.62%."
+                },
+                layer1: {
+                    label: 'Layer 1 (2% to 28 Weeks)',
+                    crudeProtein: "19.5%",
+                    metabolizableEnergy: "Needs vary by intake", 
+                    calcium: "4.20%", 
+                    availP: "0.42%", 
+                    targetCP: 19.5, 
+                    targetME: 2850,
+                    targetCa: 4.20, 
+                    targetP: 0.42, 
+                    costPerKg: 0.42,
+                    keyNutrients: "High AA levels to cover growth and lay. High Calcium (4.20%)."
+                },
+                layer3: {
+                    label: 'Layer 3 (45 to 70 Weeks)',
+                    crudeProtein: "18.0%",
+                    metabolizableEnergy: "Needs vary by intake", 
+                    calcium: "4.50%", 
+                    availP: "0.38%", 
+                    targetCP: 18.0, 
+                    targetME: 2850,
+                    targetCa: 4.50, 
+                    targetP: 0.38, 
+                    costPerKg: 0.41,
+                    keyNutrients: "Increased Ca (4.50%) to maintain shell quality against increased egg size."
+                },
+                layer4: {
+                    label: 'Layer 4 (70 Weeks to Depletion)',
+                    crudeProtein: "17.5%",
+                    metabolizableEnergy: "Needs vary by intake", 
+                    calcium: "4.80%", 
+                    availP: "0.36%", 
+                    targetCP: 17.5, 
+                    targetME: 2850,
+                    targetCa: 4.80, 
+                    targetP: 0.36, 
+                    costPerKg: 0.40,
+                    keyNutrients: "Highest Ca level (4.80%) for late cycle shell quality. Lower crude fat (1.5-3.0%)."
+                }
+            };
+
+            // Feed Ingredients for Mixer with Ca/P content
+            const feedIngredients = [
+                { name: 'Maize (Corn)', defaultCP: 8.5, defaultME: 3300, defaultCa: 0.02, defaultAvailP: 0.08, defaultCost: 40.00, initialPercent: 50.00 },
+                { name: 'Soybean Meal (SBM)', defaultCP: 44.0, defaultME: 2250, defaultCa: 0.30, defaultAvailP: 0.15, defaultCost: 85.00, initialPercent: 25.00 },
+                { name: 'Rice Polish/Bran', defaultCP: 13.0, defaultME: 2700, defaultCa: 0.05, defaultAvailP: 0.10, defaultCost: 25.00, initialPercent: 5.00 }, 
+                { name: 'Fish Meal', defaultCP: 60.0, defaultME: 2800, defaultCa: 3.50, defaultAvailP: 1.50, defaultCost: 150.00, initialPercent: 1.00 },
+                { name: 'Mustard Oil Cake (MOC)', defaultCP: 35.0, defaultME: 2500, defaultCa: 0.40, defaultAvailP: 0.25, defaultCost: 50.00, initialPercent: 3.00 },
+                { name: 'Oil/Fat (Energy)', defaultCP: 0.0, defaultME: 7000, defaultCa: 0.00, defaultAvailP: 0.00, defaultCost: 110.00, initialPercent: 3.00 }, 
+                { name: 'Limestone (Ca Source)', defaultCP: 0.0, defaultME: 0, defaultCa: 38.00, defaultAvailP: 0.00, defaultCost: 5.00, initialPercent: 10.00 }, 
+                { name: 'Dicalcium Phosphate (DCP)', defaultCP: 0.0, defaultME: 0, defaultCa: 23.00, defaultAvailP: 18.00, defaultCost: 60.00, initialPercent: 1.00 }, 
+                { name: 'Salt', defaultCP: 0.0, defaultME: 0, defaultCa: 0.00, defaultAvailP: 0.00, defaultCost: 15.00, initialPercent: 0.30 },
+                { name: 'Vitamin Premix', defaultCP: 0.0, defaultME: 0, defaultCa: 0.00, defaultAvailP: 0.00, defaultCost: 300.00, initialPercent: 0.20 }, 
+                { name: 'Mineral Premix', defaultCP: 0.0, defaultME: 0, defaultCa: 0.00, defaultAvailP: 0.00, defaultCost: 250.00, initialPercent: 0.10 },
+                { name: 'Lysine', defaultCP: 0.0, defaultME: 0, defaultCa: 0.00, defaultAvailP: 0.00, defaultCost: 600.00, initialPercent: 0.20 }, 
+                { name: 'Methionine', defaultCP: 0.0, defaultME: 0, defaultCa: 0.00, defaultAvailP: 0.00, defaultCost: 800.00, initialPercent: 0.10 }, 
+                { name: 'Toxin Binder/Enzyme', defaultCP: 0.0, defaultME: 0, defaultCa: 0.00, defaultAvailP: 0.00, defaultCost: 200.00, initialPercent: 1.10 }
+            ];
+
+            // Suggested Mixes Data (Updated to include Ca/P targets)
+            const SUGGESTED_MIXES = {
+                chick: {
+                    targetCP: 20.5, targetME: 2850, targetCa: 1.05, targetP: 0.47,
+                    'Maize(Corn)': 55.00, 'SoybeanMeal(SBM)': 30.00, 'RicePolish/Bran': 5.00, 'FishMeal': 4.00,
+                    'MustardOilCake(MOC)': 0.00, 'Oil/Fat(Energy)': 1.00, 'Limestone(CaSource)': 1.20,
+                    'DicalciumPhosphate(DCP)': 1.00, 'Salt': 0.30, 'VitaminPremix': 0.20,
+                    'MineralPremix': 0.10, 'Lysine': 0.50, 'Methionine': 0.20, 'ToxinBinder/Enzyme': 1.50
+                },
+                pullet: {
+                    targetCP: 18.5, targetME: 2950, targetCa: 1.05, targetP: 0.42,
+                    'Maize(Corn)': 60.00, 'SoybeanMeal(SBM)': 20.00, 'RicePolish/Bran': 8.00, 'FishMeal': 0.00,
+                    'MustardOilCake(MOC)': 3.00, 'Oil/Fat(Energy)': 2.50, 'Limestone(CaSource)': 2.00,
+                    'DicalciumPhosphate(DCP)': 0.90, 'Salt': 0.30, 'VitaminPremix': 0.20,
+                    'MineralPremix': 0.10, 'Lysine': 0.30, 'Methionine': 0.10, 'ToxinBinder/Enzyme': 2.60
+                },
+                prelay: {
+                    targetCP: 16.5, targetME: 2725, targetCa: 2.30, targetP: 0.43,
+                    'Maize(Corn)': 55.00, 'SoybeanMeal(SBM)': 15.00, 'RicePolish/Bran': 5.00, 'FishMeal': 0.00,
+                    'MustardOilCake(MOC)': 5.00, 'Oil/Fat(Energy)': 2.50, 'Limestone(CaSource)': 5.00, 
+                    'DicalciumPhosphate(DCP)': 1.50, 'Salt': 0.40, 'VitaminPremix': 0.20,
+                    'MineralPremix': 0.10, 'Lysine': 0.20, 'Methionine': 0.10, 'ToxinBinder/Enzyme': 2.50
+                },
+                 layer: {
+                    targetCP: 19.5, targetME: 2850, targetCa: 4.20, targetP: 0.42,
+                    'Maize(Corn)': 50.00, 'SoybeanMeal(SBM)': 20.00, 'RicePolish/Bran': 3.00, 'FishMeal': 2.00,
+                    'MustardOilCake(MOC)': 0.00, 'Oil/Fat(Energy)': 3.00, 'Limestone(CaSource)': 18.00, 
+                    'DicalciumPhosphate(DCP)': 1.00, 'Salt': 0.40, 'VitaminPremix': 0.20,
+                    'MineralPremix': 0.10, 'Lysine': 0.20, 'Methionine': 0.10, 'ToxinBinder/Enzyme': 2.00
+                }
+            };
+            
+            // --- LIGHTING SCHEDULE DATA (NOVOGEN - Light Controlled) ---
+            const LIGHTING_SCHEDULE = [
+                { week: 0, days: '0-2', bw_g: 'N/A', lay_rate: '0%', light_hrs: '22.00 (Intermittent)', lux: '20-40' },
+                { week: 1, days: '3-7', bw_g: 'N/A', lay_rate: '0%', light_hrs: '20.00 (Intermittent)', lux: '20-30' },
+                { week: 2, days: '8-14', bw_g: 'N/A', lay_rate: '0%', light_hrs: '19.00', lux: '10-20' },
+                { week: 3, days: '15-21', bw_g: 'N/A', lay_rate: '0%', light_hrs: '17.00', lux: '5-10' },
+                { week: 4, days: '21-28', bw_g: 'N/A', lay_rate: '0%', light_hrs: '15.00', lux: '5-10' },
+                { week: 5, days: '29-35', bw_g: 'N/A', lay_rate: '0%', light_hrs: '13.00', lux: '5-10' },
+                { week: 6, days: '36-42', bw_g: 'N/A', lay_rate: '0%', light_hrs: '11.00', lux: '5-10' },
+                { week: 7, days: '43-49', bw_g: 'N/A', lay_rate: '0%', light_hrs: '10.00', lux: '5-10' },
+                { week: 8, days: '50-56', bw_g: 'N/A', lay_rate: '0%', light_hrs: '09.00', lux: '5-10' },
+                { week: 9, days: '57-63', bw_g: 'N/A', lay_rate: '0%', light_hrs: '09.00', lux: '5-10' },
+                { week: 10, days: '64-70', bw_g: 'N/A', lay_rate: '0%', light_hrs: '09.00', lux: '5-10' },
+                { week: 11, days: '71-77', bw_g: 'N/A', lay_rate: '0%', light_hrs: '09.00', lux: '5-10' },
+                { week: 12, days: '78-84', bw_g: 'N/A', lay_rate: '0%', light_hrs: '09.00', lux: '5-10' },
+                { week: 13, days: '85-91', bw_g: 'N/A', lay_rate: '0%', light_hrs: '09.00', lux: '5-10' },
+                { week: 14, days: '92-98', bw_g: 'N/A', lay_rate: '0%', light_hrs: '09.00', lux: '5-10' },
+                { week: 15, days: '99-105', bw_g: 'N/A', lay_rate: '0%', light_hrs: '09.00', lux: '5-10' },
+                { week: 16, days: '106-112', bw_g: '1,270-1,340', lay_rate: '0%', light_hrs: '11.00', lux: '5-10' },
+                { week: 17, days: '113-119', bw_g: '1,350-1,425', lay_rate: '0%', light_hrs: '12.00', lux: '5-15' },
+                { week: 18, days: '120-126', bw_g: '1,430-1,510', lay_rate: '0-2%', light_hrs: '13.00', lux: '5-15' },
+                { week: 19, days: '127-133', bw_g: '1,500-1,580', lay_rate: '2-25%', light_hrs: '14.00 (Start Flash)', lux: '5-15' },
+                { week: 20, days: '134-140', bw_g: '1,580-1,660', lay_rate: '30-55%', light_hrs: '14.30', lux: '5-15' },
+                { week: 21, days: '141-147', bw_g: '1,640-1,730', lay_rate: '55-82%', light_hrs: '15.00', lux: '5-15' },
+                { week: 22, days: '148-154', bw_g: '1,685-1,780', lay_rate: '80-90%', light_hrs: '15.30', lux: '5-15' },
+                { week: 23, days: '155-161', bw_g: '1,720-1,810', lay_rate: '85-93%', light_hrs: '15.30', lux: '5-15' },
+                { week: 24, days: '162-168', bw_g: '1,745-1,840', lay_rate: '88-94%', light_hrs: '15.30 (Optional 16.00)', lux: '5-15' },
+                { week: 25, days: '169-175', bw_g: '1,765-1,860', lay_rate: '90-95%', light_hrs: '15.30 (Optional 16.00)', lux: '5-15' },
+                { week: 25.5, days: '176+', bw_g: 'Lay Period', lay_rate: 'Peak', light_hrs: '15.30 (Optional 16.00)', lux: '5-15' },
+            ];
+
+
+            // Layer Standards (key pullet phase 0-20 weeks) - Synchronized with Novogen weights/intake
+            const LAYER_SCHEDULE_WEEKS_FULL = [
+                // Week 1: Chick Starter (0-5 Wks)
+                {
+                    week: 1, days: '1 - 7', daysOffset: 6, targetWeight_g: 75, cumFeedPerBird_kg: 0.070, avgDailyFeedPerBird_g: 10, feedType: 'Chick Starter (0-5 Wks)',
+                    supplements: [{ type: 'Support', desc: 'Electrolytes & Multivitamins (Day 1-3) to reduce stress. **(e.g., Renalyte / Rena-WS)**'}, { type: 'Gut Health', desc: 'Probiotic or Organic Acidifier. **(e.g., Rena pH / Poultry Star Sol)**'}],
+                    tasks: [{ day: 1, type: 'Management', desc: 'Brooding setup: **Floor Temp 35-33°C**. Check crop fill (95% at 24h). Start 23 hours light.' }, { day: 5, type: 'Vaccination', desc: 'ND/IB vaccination via spray or eye drop.' }],
+                    vaxNotes: 'Monitor **Pullorum** and **Colibacillosis** signs. Use intermittent lighting (22 hrs) to encourage activity.',
+                    threats: ['Starve-outs', 'Dehydration', 'Pullorum Disease', 'Colibacillosis'],
+                },
+                // Week 2: Chick Starter (0-5 Wks)
+                {
+                    week: 2, days: '8 - 14', daysOffset: 13, targetWeight_g: 125, cumFeedPerBird_kg: 0.200, avgDailyFeedPerBird_g: 18, feedType: 'Chick Starter (0-5 Wks)',
+                    supplements: [{ type: 'Support', desc: 'Continue Multivitamins (e.g., Rena-WS). Adjust drinkers to eye level.' }, { type: 'Vax Support', desc: 'Liver Tonic (post-vaccination) for 3 days.' }],
+                    tasks: [{ day: 10, type: 'Management', desc: 'Lower Temp to 32-30°C. Expand brooding area significantly.' }, { day: 14, type: 'Vaccination', desc: 'IBD (Gumboro) Intermediate via Drinking Water (DW).' }],
+                    vaxNotes: 'IBD initial dose timing is critical based on maternal antibodies.',
+                    threats: ['Coccidiosis (early signs)', 'IBD (Gumboro)', 'Ammonia/Respiratory stress'],
+                },
+                // Week 3: Chick Starter (0-5 Wks)
+                {
+                    week: 3, days: '15 - 21', daysOffset: 20, targetWeight_g: 185, cumFeedPerBird_kg: 0.380, avgDailyFeedPerBird_g: 26, feedType: 'Chick Starter (0-5 Wks)',
+                    supplements: [{ type: 'Bone Prep', desc: 'Calcium/Vitamin D3 support for frame growth (Day 15-18). **(e.g., Rena Cal P Liquid)**' }, { type: 'Health', desc: 'Consider routine Coccidiostat if history requires. **(e.g., Renazuril)**'}],
+                    tasks: [{ day: 18, type: 'Management', desc: 'Lower Temp to 30-28°C. Reduce light to 17 hours.' }, { day: 21, type: 'Vaccination', desc: 'ND (Lasota) + IB Booster via DW.' }],
+                    vaxNotes: 'Second ND/IB booster. Increase water consumption monitoring.',
+                    threats: ['Coccidiosis (peak growth risk)', 'Mycotoxicosis (if feed quality drops)', 'Colibacillosis'],
+                },
+                // Week 4: Chick Starter (0-5 Wks)
+                {
+                    week: 4, days: '22 - 28', daysOffset: 27, targetWeight_g: 280, cumFeedPerBird_kg: 0.600, avgDailyFeedPerBird_g: 31, feedType: 'Chick Starter (0-5 Wks)',
+                    supplements: [{ type: 'Liver/Kidney', desc: 'Liver Tonic (post-vaccination) for 3 days. **(e.g., Renaliv / Heparen)**' }, { type: 'Coccidia Control', desc: 'Routine Coccidiostat (if necessary, per vet advice). **(e.g., Renazuril / Coxicure)**' }],
+                    tasks: [{ day: 22, type: 'Management', desc: 'Lower Temp to 26-24°C. Finalize house expansion. **Aim for >80% uniformity.**' }, { day: 28, type: 'Vaccination', desc: 'IBD (Gumboro) Strong/Int. Plus Booster via DW.' }],
+                    vaxNotes: 'IBD second dose. Lighting reduced to 15 hours. Focus on uniformity.',
+                    threats: ['Coccidiosis (Eimeria spp.)', 'Colibacillosis', 'Infectious Bursal Disease (IBD)'],
+                    
+                },
+                // Week 5: Chick Starter (0-5 Wks)
+                {
+                    week: 5, days: '29 - 35', daysOffset: 34, targetWeight_g: 385, cumFeedPerBird_kg: 0.900, avgDailyFeedPerBird_g: 43, feedType: 'Chick Starter (0-5 Wks) - Transition to Grower',
+                    supplements: [{ type: 'Anti-Stress', desc: 'Vitamin E/Se supplement (Day 32-34) to support immunity.' }, { type: 'Gut Health', desc: 'Acidifier/Probiotic.' }],
+                    tasks: [{ day: 30, type: 'Management', desc: 'Reduce light to 13 hours. Start mixing Grower Feed into Starter diet (50/50 mix). Ensure proper feeder space.' }],
+                    vaxNotes: 'No routine vax this week. Transitioning feed density. Focus on feed quality.',
+                    threats: ['Feather Pecking (due to competition)', 'Respiratory Distress', 'Aspergillosis'],
+                },
+                // Week 6: Pullet Grower (6-10 Wks)
+                {
+                    week: 6, days: '36 - 42', daysOffset: 41, targetWeight_g: 485, cumFeedPerBird_kg: 1.300, avgDailyFeedPerBird_g: 57, feedType: 'Pullet Grower (6-10 Wks)',
+                    supplements: [{ type: 'Toxin Control', desc: 'Routinely check feed and use Toxin Binder if required. **(e.g., Mycofix Plus)**' }, { type: 'Support', desc: 'Introduce **Grit and Grain** (Day 40-42) to develop gizzard (3g/bird, 2-3x/wk).'}],
+                    tasks: [{ day: 38, type: 'Management', desc: 'Lower Temp to 22-20°C. Reduce light to 11 hours.' }, { day: 42, type: 'Vaccination', desc: 'Fowl Pox vaccination (Wing Stab).' }],
+                    vaxNotes: 'Fowl Pox Vax. Frame size development is critical now.',
+                    threats: ['Fowl Pox', 'Ascaridia/Internal Parasites', 'Marek\'s Disease (Classic form begins)'],
+                },
+                // Week 7: Pullet Grower (6-10 Wks)
+                {
+                    week: 7, days: '43 - 49', daysOffset: 48, targetWeight_g: 580, cumFeedPerBird_kg: 1.750, avgDailyFeedPerBird_g: 64, feedType: 'Pullet Grower (6-10 Wks)',
+                    supplements: [{ type: 'Vitamins', desc: 'Multivitamins for growth support. **(e.g., Rena-WS)**' }, { type: 'Gut Health', desc: 'Acidifier/Probiotic.' }],
+                    tasks: [{ day: 45, type: 'Management', desc: 'Maintain temperature 19-18°C. Reduce light to 10 hours. Check wing stab "take" (Pox). Ensure sufficient water quantity.' }],
+                    vaxNotes: 'No routine vax. Focus on high uniformity and weight tracking.',
+                    threats: ['Swollen Head Syndrome', 'Infectious Coryza (IC)'],
+                },
+                // Week 8: Pullet Grower (6-10 Wks)
+                {
+                    week: 8, days: '50 - 56', daysOffset: 55, targetWeight_g: 680, cumFeedPerBird_kg: 2.200, avgDailyFeedPerBird_g: 64, feedType: 'Pullet Grower (6-10 Wks)',
+                    supplements: [{ type: 'Tonic', desc: 'Nerve Tonic/Liver Support. **(e.g., Heparen / Renaliv)**' }, { type: 'Gut Health', desc: 'Acidifier/Probiotic for general gut integrity.' }],
+                    tasks: [{ day: 50, type: 'Management', desc: 'Stabilize light at 9 hours (minimum day length for confinement). Increase air movement/ventilation.' }, { day: 56, type: 'Vaccination', desc: 'Fowl Typhoid (FT) via SC/IM injection.' }],
+                    vaxNotes: 'Fowl Typhoid Vax. High risk of **Mycoplasmosis** and **Marek\'s Disease**. Lighting is now stable at the minimum 9 hours.',
+                    threats: ['Mycoplasmosis (M. gallisepticum)', 'Marek\'s Disease (Classic form)'],
+                },
+                // Week 9: Pullet Grower (6-10 Wks)
+                {
+                    week: 9, days: '57 - 63', daysOffset: 62, targetWeight_g: 760, cumFeedPerBird_kg: 2.700, avgDailyFeedPerBird_g: 71, feedType: 'Pullet Grower (6-10 Wks)',
+                    supplements: [{ type: 'Support', desc: 'Continue Grit/Grain supplement. Monitor bird activity closely.' }, { type: 'Health', desc: 'Check for external parasites (mites/lice) and treat if required.' }],
+                    tasks: [{ day: 58, type: 'Management', desc: 'Maintain uniformity focus. Adjust feed by $\pm 5\%$ weekly based on target weight deviation.' }],
+                    vaxNotes: 'No routine vax. Keep light stable at 9 hours.',
+                    threats: ['External Parasites', 'Fowl Typhoid (Continued risk)'],
+                },
+                // Week 10: Pullet Grower (6-10 Wks)
+                {
+                    week: 10, days: '64 - 70', daysOffset: 69, targetWeight_g: 840, cumFeedPerBird_kg: 3.250, avgDailyFeedPerBird_g: 79, feedType: 'Pullet Grower (6-10 Wks) - Transition to Developer',
+                    supplements: [{ type: 'Immunity', desc: 'Immuno-stimulant (e.g., Vitamin C/E/Se) for 3 days before vax.' }],
+                    tasks: [{ day: 68, type: 'Management', desc: 'Start gradually transitioning feed to Pullet Developer diet (11-15 Wks spec).' }, { day: 70, type: 'Vaccination', desc: 'ND (Lasota) + IB Live Booster via DW.' }],
+                    vaxNotes: 'ND/IB Live Booster. Pay special attention to water system cleanliness for DW vax.',
+                    threats: ['Respiratory challenge', 'Internal parasites'],
+                },
+                // Week 11: Pullet Developer (11-15 Wks)
+                {
+                    week: 11, days: '71 - 77', daysOffset: 76, targetWeight_g: 920, cumFeedPerBird_kg: 3.800, avgDailyFeedPerBird_g: 79, feedType: 'Pullet Developer (11-15 Wks)',
+                    supplements: [{ type: 'Liver/Kidney', desc: 'Liver Tonic (post-vaccination) for 3 days. **(e.g., Heparen / Renaliv)**' }, { type: 'Support', desc: 'Multivitamins for growth (A, D, E).'}],
+                    tasks: [{ day: 75, type: 'Management', desc: 'Finalize switch to Developer Feed. Maintain 9 hours light. Check crop capacity.' }],
+                    vaxNotes: 'No routine vax. Frame and digestive capacity development focus.',
+                    threats: ['Coccidiosis (Subclinical)', 'Gout (if high protein is fed with poor water)'],
+                },
+                // Week 12: Pullet Developer (11-15 Wks)
+                {
+                    week: 12, days: '78 - 84', daysOffset: 83, targetWeight_g: 1020, cumFeedPerBird_kg: 4.400, avgDailyFeedPerBird_g: 86, feedType: 'Pullet Developer (11-15 Wks)',
+                    supplements: [{ type: 'D-Worming', desc: 'Routine deworming (Piperazine or Levamisole) 3 days prior to planned transfer. **(e.g., Avinex)**' }, { type: 'Vitamins', desc: 'Multivitamins (especially A, D, E) for growth and bone strength.' }],
+                    tasks: [{ day: 80, type: 'Management', desc: 'Maintain strict **body weight and uniformity monitoring** (weigh weekly). Adjust feed allocation by $\pm 5\%$.' }, { day: 84, type: 'Vaccination', desc: 'EDS \'76 + IB + ND (Killed) booster - Critical priming injection.' }],
+                    vaxNotes: 'Inactivated booster. Target weight is crucial. Monitor for **Marek\'s Disease** (Visceral form).',
+                    threats: ['Fowl Typhoid', 'Ascites (if restricted too aggressively)', 'Marek\'s Disease (Visceral form)'],
+                },
+                // Week 13: Pullet Developer (11-15 Wks)
+                {
+                    week: 13, days: '85 - 91', daysOffset: 90, targetWeight_g: 1110, cumFeedPerBird_kg: 5.050, avgDailyFeedPerBird_g: 93, feedType: 'Pullet Developer (11-15 Wks)',
+                    supplements: [{ type: 'Liver/Kidney', desc: 'Liver Tonic/Nephrotonic (post-inactivated vax) for 3 days. **(e.g., Heparen / Nephcare Plus)**' }, { type: 'Gut Health', desc: 'Acidifier/Probiotic.' }],
+                    tasks: [{ day: 88, type: 'Management', desc: 'Maintain 9 hours light. Aim for 80% uniformity.' }],
+                    vaxNotes: 'No routine vax. Continue monitoring weight trajectory.',
+                    threats: ['Feather Pecking/Cannibalism', 'Infectious Coryza'],
+                },
+                // Week 14: Pullet Developer (11-15 Wks)
+                {
+                    week: 14, days: '92 - 98', daysOffset: 97, targetWeight_g: 1200, cumFeedPerBird_kg: 5.750, avgDailyFeedPerBird_g: 100, feedType: 'Pullet Developer (11-15 Wks)',
+                    supplements: [{ type: 'Immunity', desc: 'Immuno-stimulant/Vitamin C before Fowl Typhoid booster.' }],
+                    tasks: [{ day: 95, type: 'Management', desc: 'Check water intake - low water means low feed intake. Clean water lines.' }, { day: 98, type: 'Vaccination', desc: 'Fowl Typhoid (FT) Booster via SC/IM injection.' }],
+                    vaxNotes: 'Fowl Typhoid Booster. Maintain low, stable light (9 hrs).',
+                    threats: ['Fowl Typhoid', 'Mycotoxicosis'],
+                },
+                // Week 15: Pullet Developer (11-15 Wks)
+                {
+                    week: 15, days: '99 - 105', daysOffset: 104, targetWeight_g: 1290, cumFeedPerBird_kg: 6.500, avgDailyFeedPerBird_g: 107, feedType: 'Pullet Developer (11-15 Wks)',
+                    supplements: [{ type: 'Liver/Kidney', desc: 'Liver Tonic (post-vaccination) for 3 days.' }, { type: 'Support', desc: 'Multivitamins.' }],
+                    tasks: [{ day: 105, type: 'Management', desc: 'Final check of target weight (Novogen target 1270g - 1340g) BEFORE light stimulation is approved.' }],
+                    vaxNotes: 'No routine vax. Weight target approval is the most important task this week.',
+                    threats: ['Body Weight Deviation (Risking early maturity if too light)', 'Marek\'s Disease'],
+                },
+                // Week 16: Pre-Lay Feed (16 Wks to 2% Lay)
+                {
+                    week: 16, days: '106 - 112', daysOffset: 111, targetWeight_g: 1370, cumFeedPerBird_kg: 7.300, avgDailyFeedPerBird_g: 114, feedType: 'Pre-Lay Feed (16 Wks to 2% Lay)',
+                    supplements: [{ type: 'Bone Prep', desc: 'START Vitamin D3 and Calcium liquid supplement. **(e.g., Rena Cal P Liquid)**' }, { type: 'Anti-Stress', desc: 'Electrolytes if house transfer is imminent.' }],
+                    tasks: [{ day: 106, type: 'Management', desc: '**Light Stimulation:** Increase light duration to 11 hours (ONLY if weight target met). Transition to Pre-Lay feed (High Ca). Move to lay house if possible.' }],
+                    vaxNotes: 'First light increase. Critical body weight check.',
+                    threats: ['Stress of transfer', 'Lameness/Bone fractures', 'Infectious Bronchitis'],
+                },
+                // Week 17: Pre-Lay Feed (16 Wks to 2% Lay)
+                {
+                    week: 17, days: '113 - 119', daysOffset: 118, targetWeight_g: 1425, cumFeedPerBird_kg: 8.100, avgDailyFeedPerBird_g: 114, feedType: 'Pre-Lay Feed (16 Wks to 2% Lay)', 
+                    supplements: [{ type: 'Bone Prep', desc: 'Continue high Vitamin D3/Ca support.' }, { type: 'Anti-Stress', desc: 'Vitamin E + Selenium for 3 days after transfer/vaccination.' }],
+                    tasks: [{ day: 113, type: 'Management', desc: 'Increase light duration to 12 hours. Check feeder/drinker alignment for lay cages.' }, { day: 119, type: 'Vaccination', desc: 'ND Booster (optional, if highly endemic) or final required pre-lay vax.' }],
+                    vaxNotes: 'Second light increase. Focus on respiratory health.',
+                    threats: ['Poor Uniformity', 'Infectious Bronchitis (IB)', 'Infectious Laryngotracheitis (ILT)'],
+                },
+                // Week 18: Pre-Lay Feed (16 Wks to 2% Lay)
+                {
+                    week: 18, days: '120 - 126', daysOffset: 125, targetWeight_g: 1490, cumFeedPerBird_kg: 8.900, avgDailyFeedPerBird_g: 114, feedType: 'Pre-Lay Feed (16 Wks to 2% Lay)',
+                    supplements: [{ type: 'Gut Health', desc: 'Acidifier/Probiotic to maintain optimal gut flora before high-stress lay phase.' }],
+                    tasks: [{ day: 120, type: 'Management', desc: 'Increase light duration to 13 hours. Check manure consistency (calcium intake).' }, { day: 126, type: 'Management', desc: 'First egg expectancy (0-2% lay rate).' }],
+                    vaxNotes: 'Third light increase. Pay attention to early egg size and shell quality.',
+                    threats: ['Marek\'s Disease (peak visibility)', 'First Shell Quality issues', 'Vent Pecking'],
+                },
+                // Week 19: Pre-Lay Feed (16 Wks to 2% Lay)
+                {
+                    week: 19, days: '127 - 133', daysOffset: 132, targetWeight_g: 1550, cumFeedPerBird_kg: 9.700, avgDailyFeedPerBird_g: 114, feedType: 'Pre-Lay Feed (16 Wks to 2% Lay)',
+                    supplements: [{ type: 'Support', desc: 'Multivitamins (A, D, E) to support reproductive tract development.' }],
+                    tasks: [{ day: 127, type: 'Management', desc: 'Increase light duration to 14 hours. Start **Flash Feeding** if possible, to encourage calcium retention.' }],
+                    vaxNotes: 'Fourth light increase. Lay rate expected to be 2-25%.',
+                    threats: ['High early mortality (prolapse/pecking)', 'Lame/Locomotor issues'],
+                },
+                // Week 20: Pre-Lay Feed (16 Wks to 2% Lay)
+                {
+                    week: 20, days: '134 - 140', daysOffset: 139, targetWeight_g: 1610, cumFeedPerBird_kg: 10.500, avgDailyFeedPerBird_g: 114, feedType: 'Pre-Lay Feed (16 Wks to 2% Lay) - Transition to Layer 1',
+                    supplements: [{ type: 'Support', desc: 'Lipotropic agents (Methionine, Choline) to support liver function for high production.' }, { type: 'Egg Shell Prep', desc: 'Ensure adequate large particle limestone in feed.' }],
+                    tasks: [{ day: 134, type: 'Management', desc: 'Final light increase to $14.30$ hours. Lay rate expected to be 30-55%. Begin gradual transition to Layer 1 feed.' }, { day: 140, type: 'Vaccination', desc: 'EDS \'76 + IB + ND (Killed) booster - Final inactivated vax before sustained production.' }],
+                    vaxNotes: 'Final Critical Time. Focus on nutrition and liver support. **Lymphoid Leukosis** is typically seen after 14 weeks.',
+                    threats: ['Early Lay Stress', 'Poor Egg Shell Quality', 'Lymphoid Leukosis'],
+                },
+            ];
+
+            // --- FULL VACCINATION SCHEDULE CONSTANT ---
+            const FULL_VACCINATION_SCHEDULE = [
+                // Pullet Rearing Phase (0-20 Weeks)
+                { ageWeeks: 1, ageDays: 5, vaccine: 'ND (Lasota) + IB (H120)', route: 'Spray / Eye Drop / DW', notes: 'Day 5. First live vaccine. Protects against early respiratory challenge.' },
+                { ageWeeks: 2, ageDays: 14, vaccine: 'IBD (Gumboro) Intermediate', route: 'Drinking Water (DW)', notes: 'Day 14. Protects against IBD based on maternal antibody decay.' },
+                { ageWeeks: 3, ageDays: 21, vaccine: 'ND (Lasota) + IB (H120)', route: 'DW', notes: 'Day 21. Live booster. Ensure clean water and no sanitizers.' },
+                { ageWeeks: 4, ageDays: 28, vaccine: 'IBD (Gumboro) Intermediate Plus', route: 'DW', notes: 'Day 28. Booster for IBD. Critical timing.' },
+                { ageWeeks: 6, ageDays: 42, vaccine: 'Fowl Pox', route: 'Wing Stab', notes: 'Day 42. Single application, check for "take" in 7 days.' },
+                { ageWeeks: 8, ageDays: 56, vaccine: 'Fowl Typhoid (FT)', route: 'SC / IM', notes: 'Day 56. First Fowl Typhoid priming dose (Live or Inactivated).' },
+                { ageWeeks: 10, ageDays: 70, vaccine: 'ND (Lasota) + IB (H120)', route: 'DW', notes: 'Day 70. Live booster for ND/IB.' },
+                { ageWeeks: 12, ageDays: 84, vaccine: 'ND + IB + EDS (Killed Inactivated)', route: 'SC / IM', notes: 'Day 84 (12 Wks). **CRITICAL PRIMING INJECTION**. Establishes long-term immunity.' },
+                { ageWeeks: 14, ageDays: 98, vaccine: 'Fowl Typhoid (FT) Booster', route: 'SC / IM', notes: 'Day 98. Booster dose for Fowl Typhoid.' },
+                { ageWeeks: 18, ageDays: 126, vaccine: 'AE (Avian Encephalomyelitis)', route: 'DW', notes: 'Day 126. Ensures vertical protection (optional, depends on program).' },
+                { ageWeeks: 20, ageDays: 140, vaccine: 'ND + IB + EDS (Killed Inactivated) Booster', route: 'SC / IM', notes: 'Day 140 (20 Wks). **FINAL KILLED BOOSTER**. Provides sustained layer immunity.' },
+
+                // Laying Phase (Maintenance Boosters)
+                { ageWeeks: 30, ageDays: 210, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster.' },
+                { ageWeeks: 40, ageDays: 280, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster.' },
+                { ageWeeks: 50, ageDays: 350, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster.' },
+                { ageWeeks: 60, ageDays: 420, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster.' },
+                { ageWeeks: 70, ageDays: 490, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster (End of standard 72 Wk cycle).' },
+                { ageWeeks: 80, ageDays: 560, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster (Extended cycle).' },
+                { ageWeeks: 90, ageDays: 630, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster.' },
+                { ageWeeks: 100, ageDays: 700, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster.' },
+                { ageWeeks: 110, ageDays: 770, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Live maintenance booster.' },
+                { ageWeeks: 122, ageDays: 854, vaccine: 'ND (Lasota)', route: 'DW', notes: 'Final live maintenance booster (End of extended cycle).' },
+            ];
+
+            // Layer Disease Guide Data (PDF Content) - UPDATED WITH BRAND EXAMPLES
+            const LAYER_DISEASE_GUIDE = [
+                { name: 'Newcastle Disease (ND)', age: 'All ages (Young most susceptible)', signs: 'Sneezing, gasping, whitish/yellowish-green watery diarrhea, dullness, tremors, torticollis, paralysis, drop in egg production.', lesions: 'Pinpoint haemorrhages on proventricular glands, haemorrhagic caecal tonsils, button-like haemorrhagic ulcers in intestine.', treatment: [
+                    {type: 'Etiologic', generic: 'No specific treatment recommended.'}, 
+                    {type: 'Supportive', generic: 'Electrolyte, Immuno-stimulant, strict Biosecurity/Vaccination. **Example Electrolytes: Renata\'s Renalyte**.'}
+                ] },
+                { name: 'Infectious Bursal Disease (IBD/Gumboro)', age: '3-6 weeks old chickens', signs: 'Diarrhea, sometimes blood-tinged droppings, drowsiness, depression.', lesions: 'Haemorrhages in thigh & pectoral muscles, swollen & haemorrhagic bursa of Fabricius, bursal atrophy at later stage.', treatment: [
+                    {type: 'Etiologic', generic: 'No specific treatment recommended.'}, 
+                    {type: 'Secondary Infection', generic: 'Antimicrobials (Levofloxacin / Danofloxacin). **(e.g., Renata\'s Enrocin / Renaflox for secondary infections)**'}, 
+                    {type: 'Supportive', generic: 'Electrolyte, Vitamin C/K, Nephrotonic, Immuno-stimulant. **(e.g., Renata\'s Rena-C / Nephcare Plus)**'}
+                ] },
+                { name: 'Infectious Coryza (IC)', age: 'All ages (severe in older birds)', signs: 'Seromucoid nasal/ocular discharges, swollen face/sinuses/wattles, labored breathing & rales.', lesions: 'Catarrhal/fibrino-purulent exudates in nasal passages/sinuses, conjunctivitis.', treatment: [
+                    {type: 'Antimicrobial', generic: 'Potentiated Sulfa / Tiamulin / Enrofloxacin. **(e.g., Renata\'s Sultrik / Renagard / Enrocin)**'}, 
+                    {type: 'Respiratory Support', generic: 'Mucolytic drug (Bromhexine @ 0.5 mg/kg bwt), Essential oils/Respiratory stimulant. **(e.g., Renata\'s Hexiren / Digemax EE)**'}
+                ] },
+                { name: 'Mycoplasmosis (M. gallisepticum)', age: 'Older than 4-5 weeks', signs: 'Nasal discharge, coughing, sneezing, rales, ocular discharge, cheesy exudates in sinuses.', lesions: 'Thickened & opaque air sacs, mucoid or caseous exudates in air sacs/trachea.', treatment: [
+                    {type: 'Antimycoplasmal', generic: 'Tylosin / Tiamulin / Tilmicosin / Tylvalosin. **(e.g., Renata\'s Mycostop / Renagard / Tilmisin)**'}, 
+                    {type: 'Secondary Infection', generic: 'Antimicrobials (Oxytetracycline / Chlortetracycline / Enrofloxacin / Sulfa drugs).'}, 
+                    {type: 'Supportive', generic: 'Mucolytic drugs, Essential oils/Respiratory stimulant.'}
+                ] },
+                { name: 'Egg Drop Syndrome \'76 (EDS)', age: 'Laying hens', signs: 'Sudden drop-in egg production (35-40%), thin-shelled/shell-less/depigmented eggs.', lesions: 'Atrophied oviducts, uterine edema, exudates in lumen of shell glands.', treatment: [
+                    {type: 'Etiologic', generic: 'No specific treatment recommended.'}, 
+                    {type: 'Supportive', generic: 'Multivitamins & minerals (especially Se, Ca, Vitamin D & E), Citric acid, Phytogenic extracts. **(e.g., Renata\'s Rena Cal P Liquid)**'}
+                ] },
+                { name: 'Marek\'s Disease (MD)', age: '6-30 weeks', signs: 'Incoordination, paralysis of legs/wings, enlarged feather follicles (tumors), blindness, labored breathing.', lesions: 'Marked enlargement of one or more nerves, tumors in liver/spleen/kidneys/gonads/heart.', treatment: [
+                    {type: 'Etiologic', generic: 'No specific treatment recommended (Vaccination is key).'}, 
+                    {type: 'Supportive', generic: 'Liver & nerve tonic, Vitamin E @ 40-200 IU/kg feed, Antimicrobials for secondary infections. **(e.g., Renata\'s Renaliv Liquid)**'}
+                ] },
+                { name: 'Fowl Typhoid (FT)', age: 'Adult birds (>12 weeks)', signs: 'Watery to mucoid greenish/yellowish diarrhoea, ruffled feathers, drooping wings, drowsiness.', lesions: 'Liver enlarged/friable/bile-stained/bronze-colored, ova misshapen/cystic/deformed, nodules on heart.', treatment: [
+                    {type: 'Antimicrobial', generic: 'Potentiated sulfonamide / Gentamicin / Florfenicol. **(e.g., Renata\'s Sultrik / Gentaren / Renaflor)**'}, 
+                    {type: 'Supportive', generic: 'Electrolytes, Liver tonic, Immuno-stimulant.'}
+                ] },
+                { name: 'Infectious Laryngotracheitis (ILT)', age: 'Chickens > 3 weeks (common in 4-18 months)', signs: 'Expectoration of bloody mucus (coughing/head shaking), marked dyspnea, gasping, raising and extension of head & neck with loud wheezing sounds.', lesions: 'Bloody or caseous exudates in the trachea; severe laryngo-tracheitis; pseudomembrane/caseous plugs in trachea.', treatment: [
+                    {type: 'Etiologic', generic: 'No specific treatment recommended.'}, 
+                    {type: 'Secondary Infection', generic: 'Antimicrobials (Erythromycin+potentiated sulfonamide / Enrofloxacin / Tylosin).'}, 
+                    {type: 'Supportive', generic: 'Mucolytic drug, Nephrotonic, Essential oils/Respiratory stimulant.'}
+                ] },
+                { name: 'Colibacillosis (E. coli)', age: 'All ages (most severe in young birds <6 weeks)', signs: 'Enteritis, pasted vent, depression, sneezing, dyspnea, septicemia.', lesions: 'Omphalitis, airsacculitis, fibrinous covering on heart & liver (pericarditis, perihepatitis), salpingitis.', treatment: [
+                    {type: 'Antimicrobial', generic: 'Potentiated sulfonamide / Gentamicin / Florfenicol / Enrofloxacin. **(e.g., Renata\'s Sultrik / Gentaren / Renaflor / Enrocin)**'}, 
+                    {type: 'Supportive', generic: 'Electrolytes, Acidifier/Organic acids, Liver tonic, Immuno-stimulant. **(e.g., Renata\'s Rena pH / Heparen)**'}
+                ] },
+                { name: 'Coccidiosis (Eimeria spp.)', age: '3-18 weeks', signs: 'Bloody diarrhea, soiled vent, pale comb/wattles, depression, anemia.', lesions: 'Distended caeca with clotted blood (E. tenella), ballooned intestine.', treatment: [
+                    {type: 'Anticoccidial', generic: 'Amprolium / Sulfaquinoxaline / Toltrazuril. **(e.g., Renata\'s Renazuril / Coxicure)**'}, 
+                    {type: 'Secondary Infection', generic: 'Antimicrobials (Lincomycin+Sulfa drug/Tylosin/Doxycycline+Neomycin). **(e.g., Renata\'s Lincoren / Doxivet)**'}, 
+                    {type: 'Supportive', generic: 'Electrolyte, Vitamin A & K, Hematinic.'}
+                ] }
+            ];
+
+            // Key Performance Indicators (KPIs)
+            const l_kpis = {
+                targetAgeAt50PercentLay: 155, // days (approx 22 weeks - Novogen target)
+                feedConsumption72Wk_kg: 45, // Total feed per bird for a 72-week cycle (approx 110g/day * 504 days)
+                targetPeakProduction: 0.92, // 92%
+                targetEHH: 320, // Eggs per Hen Housed (72 weeks)
+                uniformity: 80, // Percentage target at 10 and 20 weeks
+                wattsPerChick: 1.0, // Standard rule for electric brooding: 1 Watt per chick
+                bulbWattage: 100, // Standard incandescent bulb wattage
+            };
+
+            // World-Class Poultry Management Pillars derived from global/PDF context
+            const WORLD_CLASS_PILLARS_HTML = `
+                <div class="bg-sky-50 p-5 rounded-xl border-2 border-sky-300 shadow-lg mb-6">
+                    <h4 class="text-xl font-extrabold text-sky-700 mb-3 flex items-center">
+                        <svg class="w-6 h-6 mr-2 text-sky-500" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v2.855l1.621-1.08a1 1 0 011.379.998l-.053 5.378 2.502-1.668a1 1 0 011.379.998l-.053 5.378 1.488-.992a1 1 0 011.38.998v4.062a1 1 0 01-1.38.998l-1.488-.992-.053 5.378a1 1 0 01-1.379.998l-2.502-1.668-.053 5.378a1 1 0 01-1.379.998V18.5a.5.5 0 00-1 0v.5a.5.5 0 01-1 0v-.5a.5.5 0 00-1 0v.5a.5.5 0 01-1 0v-.5a.5.5 0 00-1 0v.5a.5.5 0 01-1 0v-4.062a1 1 0 011.38-.998l1.488.992.053-5.378a1 1 0 01-1.379-.998l-2.502 1.668.053-5.378a1 1 0 01-1.379-.998L11.3 1.046z" clip-rule="evenodd"></path></svg>
+                        World-Class Poultry Management Pillars
+                    </h4>
+                    <div class="space-y-3 text-gray-700 text-sm">
+                        <p class="font-bold text-base text-sky-800">1. Prevention is Paramount (Global Consensus):</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li>**Biosecurity:** Maintain impeccable site biosecurity to reduce pathogen introduction by $>50\%$ (as emphasized in the source). This is the foundation of all global health programs.</li>
+                            <li>**Strategic Vaccination:** Ensure a robust, localized vaccination schedule (as planned in the Production tab) tailored to endemic diseases (ND, IBD, ILT, Fowl Typhoid, etc.).</li>
+                        </ul>
+                        <p class="font-bold text-base text-sky-800">2. Proactive Gut Health & Water Quality:</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li>**Gut Modulators:** Routinely apply bio-friendly feed additives like **Probiotics, Prebiotics, and Acidifiers** to safeguard healthy gut flora, preventing enteric diseases.</li>
+                            <li>**Water Sanitation:** Employ consistent **Water Sanitizer** use to control pathogen load in the delivery system.</li>
+                        </ul>
+                        <p class="font-bold text-base text-sky-800">3. Precision Treatment and Antibiotic Stewardship:</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li>**Antimicrobial Susceptibility Testing (AST):** For bacterial diseases, the choice of antibiotics *must* be based on **AST results** to ensure efficacy and combat antimicrobial resistance.</li>
+                            <li>**Supportive Care:** For viral diseases (ND, IBD, ILT), treatment focuses solely on **supportive care** (Electrolytes, Vitamins C/K, Nephrotonics) and treating secondary bacterial infections.</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+
+
+            function initApp() {
+                // Layer Initialization
+                const l_savedData = localStorage.getItem('layerPlannerData');
+                if (l_savedData) {
+                    const data = JSON.parse(l_savedData);
+                    document.getElementById(`${prefix}numChicks`).value = data.numChicks || '';
+                    document.getElementById(`${prefix}startDate`).value = data.startDate || '';
+                    document.getElementById(`${prefix}targetWeightGrams`).value = data.targetWeightGrams || 1580; // Updated Novogen Target
+                    document.getElementById(`${prefix}includeCosts`).checked = data.includeCosts ?? true; // Default to checked
+                    document.getElementById(`${prefix}salePricePerDozen`).value = data.salePricePerDozen || '';
+                    document.getElementById(`${prefix}docCost`).value = data.docCost || '';
+                    document.getElementById(`${prefix}nonFeedCostPerBird`).value = data.nonFeedCostPerBird || '';
+                    document.getElementById(`${prefix}costPerBagBDT`).value = data.costPerBagBDT || '';
+                    document.getElementById(`${prefix}mortalityRate`).value = data.mortalityRate || 8.0;
+                    document.getElementById(`${prefix}eggsPerHenHoused`).value = data.eggsPerHenHoused || 320;
+                } else {
+                    document.getElementById(`${prefix}targetWeightGrams`).value = 1580; // Updated Novogen Target
+                }
+                
+                // Global initialization
+                const today = new Date().toISOString().split('T')[0];
+                document.getElementById(`${prefix}startDate`).setAttribute('min', today);
+
+                // Event Listeners
+                document.getElementById(`${prefix}includeCosts`).addEventListener('change', toggleFinancialInputs);
+                
+                document.getElementById('layerPlannerForm').addEventListener('submit', function(event) {
+                    event.preventDefault();
+                    generateLayerSchedule();
+                });
+                
+                document.getElementById('environmentMonitorForm').addEventListener('submit', function(event) {
+                    event.preventDefault();
+                    getManualRecommendations();
+                });
+
+
+                // Initial mixer setup and rendering
+                setupFeedMixer();
+                
+                // Initial view
+                toggleFinancialInputs();
+                showTab('layer'); // Ensure the layer tab is shown on load
+            }
+
+            document.addEventListener('DOMContentLoaded', initApp);
+
+            // Exported functions for onclick attributes
+            window.printReport = printReport;
+            window.showTab = showTab;
+            window.calculateMix = calculateMix;
+            window.loadTargetPhase = loadTargetPhase; 
+            window.loadSuggestedMix = loadSuggestedMix;
+            window.renderLightingSchedule = renderLightingSchedule; // Exported for the new tab
+            window.getManualRecommendations = getManualRecommendations;
+
+
+            // --- TAB SWITCHING LOGIC ---
+            function showTab(tabName) {
+                // Hide all tab contents
+                document.querySelectorAll('.tab-content').forEach(content => {
+                    content.classList.add('hidden');
+                });
+
+                // Deactivate all buttons
+                document.querySelectorAll('.flex > button').forEach(button => {
+                    button.classList.remove('bg-teal-600', 'text-white', 'hover:bg-teal-700');
+                    button.classList.add('bg-white', 'text-gray-700', 'hover:bg-gray-100');
+                });
+                
+                // Show the selected tab content
+                const selectedContent = document.getElementById(`${tabName}-tab-content`);
+                if (selectedContent) {
+                    selectedContent.classList.remove('hidden');
+                }
+
+                // Activate the selected button (Teal Theme)
+                const selectedButton = document.getElementById(`tab-${tabName}`);
+                if (selectedButton) {
+                    selectedButton.classList.remove('bg-white', 'text-gray-700', 'hover:bg-gray-100');
+                    selectedButton.classList.add('bg-teal-600', 'text-white', 'hover:bg-teal-700');
+                }
+                
+                // Clear results container and show initial message on non-layer tabs
+                const resultsContainer = document.getElementById('results-container');
+                if (tabName !== 'layer') {
+                    resultsContainer.innerHTML = '';
+                    const initialMessage = document.createElement('div');
+                    initialMessage.id = 'initial-message';
+                    initialMessage.className = 'text-center p-12 bg-white rounded-xl text-gray-500';
+                    initialMessage.innerHTML = `
+                        <svg class="w-12 h-12 mx-auto mb-3 text-teal-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        <p class="text-lg font-medium">View detailed specifications for your layer feed here.</p>
+                    `;
+                    resultsContainer.appendChild(initialMessage);
+                    
+                    if (tabName === 'feed-specs') {
+                        renderFeedFormulations();
+                    }
+                    if (tabName === 'feed-mixer') {
+                        setupFeedMixer(); 
+                        calculateMix();
+                    }
+                    if (tabName === 'lighting') {
+                        renderLightingSchedule();
+                    }
+                    if (tabName === 'disease-guide') {
+                        renderDiseaseGuide();
+                    }
+                } else {
+                    // When switching back to layer, re-render the last plan if data exists
+                    const l_savedData = localStorage.getItem('layerPlannerData');
+                    if (l_savedData) {
+                        const data = JSON.parse(l_savedData);
+                        if (data.numChicks && data.startDate && data.targetWeightGrams) {
+                            generateLayerSchedule();
+                        }
+                    }
+                }
+            }
+            
+            // --- ENVIRONMENTAL MONITOR LOGIC ---
+            function getManualRecommendations() {
+                const tempC = parseFloat(document.getElementById('env_temp').value);
+                const rh = parseFloat(document.getElementById('env_humidity').value);
+                const resultsDiv = document.getElementById('environmental-results');
+                
+                if (isNaN(tempC) || isNaN(rh) || tempC < 15 || tempC > 40 || rh < 20 || rh > 100) {
+                    resultsDiv.innerHTML = `<div class="p-4 bg-red-100 rounded-lg border border-red-400 text-red-800 font-semibold">
+                                            <p>Error: Please enter valid values for Temperature (15-40°C) and Humidity (20-100%).</p>
+                                        </div>`;
+                    return;
+                }
+
+                // THI Calculation (Standard for Poultry)
+                // THI = (1.8 * T + 32) - (0.55 - 0.0055 * RH) * (1.8 * T - 26)
+
+                const thi = (1.8 * tempC + 32) - (0.55 - 0.0055 * rh) * (1.8 * tempC - 26);
+                
+                let stressLevel = '';
+                let bgColor = '';
+                let recommendations = [];
+                
+                if (tempC < 25) {
+                    // Cold Stress (THI < 75)
+                    stressLevel = 'Low Stress / Cold Risk';
+                    bgColor = 'bg-blue-100 border-blue-400 text-blue-800';
+                    recommendations = [
+                        { type: 'Immediate Action', desc: 'Increase house temperature to $\\mathbf{25^{\\circ}C}$ (for adult layers). Check and reduce drafts.' },
+                        { type: 'Air Quality', desc: 'Reduce ventilation rate to conserve heat, ensuring minimum fresh air exchange to manage ammonia.' },
+                        { type: 'Nutrition', desc: 'Slightly increase feed energy density to compensate for maintenance energy loss.' },
+                        { type: 'Medication', desc: 'No specific medication. Focus on preventing respiratory disease by managing litter moisture and ammonia.' }
+                    ];
+                } else if (thi <= 75) {
+                    // Comfort Zone (25C is thermoneutral)
+                    stressLevel = 'Comfort Zone';
+                    bgColor = 'bg-green-100 border-green-400 text-green-800';
+                    recommendations = [
+                        { type: 'Immediate Action', desc: 'Maintain current ventilation and temperature. Flock is in the thermoneutral zone.' },
+                        { type: 'Water', desc: 'Ensure unrestricted access to cool, clean water. Clean drinkers daily.' },
+                        { type: 'Litter Management', desc: 'Monitor litter quality to keep it dry and friable (RH $<70\%$ ideal).' }
+                    ];
+                } else if (thi <= 80) {
+                    // Alert Zone (Mild Heat Stress)
+                    stressLevel = 'Alert Zone (Mild Heat Stress)';
+                    bgColor = 'bg-yellow-100 border-yellow-400 text-yellow-800';
+                    recommendations = [
+                        { type: 'Immediate Action', desc: 'Increase air speed over birds immediately (fans, tunnel ventilation). Avoid disturbing birds.' },
+                        { type: 'Water Strategy', desc: 'Provide cool water ($10-15^{\\circ}C$). Flush water lines to reduce biofilm and water temperature.' },
+                        { type: 'Feeding', desc: 'Shift $1/3$ of the daily feed ration to the cooler hours (early morning/late evening).' },
+                        { type: 'Supplement', desc: 'Add **Vitamin C** (Ascorbic Acid) to drinking water ($1 \\text{g/L}$). **Brand Example: Renata\'s Rena-C** or **Square Pharma\'s Apthocare** (if available).' }
+                    ];
+                } else if (thi <= 86) {
+                    // Danger Zone (Severe Heat Stress)
+                    stressLevel = 'Danger Zone (Severe Heat Stress)';
+                    bgColor = 'bg-red-100 border-red-400 text-red-800';
+                    recommendations = [
+                        { type: 'Immediate Action', desc: 'Activate ALL cooling systems (foggers, sprinklers, high-speed fans). Wet roof/surroundings. Reduce light intensity.' },
+                        { type: 'Water Strategy', desc: 'Administer **Electrolytes** (Sodium, Potassium) and **Sodium Bicarbonate** ($1 \\text{g/L}$) in the drinking water to restore acid-base balance. **Brand Example: Renata\'s Renalyte**.' },
+                        { type: 'Feeding', desc: 'Withhold feeding during the hottest part of the day (10:00 AM - 4:00 PM). Focus on night feeding.' },
+                        { type: 'Supplement', desc: 'Provide high doses of **Vitamin C** and **Vitamin K** to minimize stress and prevent heat-related hemorrhage. **Brand Example: Rena-C & Rena-K**.' }
+                    ];
+                } else {
+                    // Critical Zone (High Mortality Risk)
+                    stressLevel = 'Critical Zone (High Mortality Risk)';
+                    bgColor = 'bg-purple-100 border-purple-400 text-purple-800';
+                    recommendations = [
+                        { type: 'Immediate Action', desc: 'Follow Danger Zone protocol. If mortality occurs, remove dead birds quickly. Ensure constant, high-velocity air movement. **Sprinkle water on birds\' heads/comb intermittently.**' },
+                        { type: 'Water Strategy', desc: 'Ensure water temperature is below $20^{\\circ}C$ at all times. Check water pressure and flow rates frequently.' },
+                        { type: 'Feeding', desc: 'Feed heavily restricted. Only provide feed during the absolute coolest window (midnight to 4:00 AM).' },
+                        { type: 'Supplement', desc: 'Continue **Electrolytes (Renalyte)** and **Vitamin C**. Consider a Liver Tonic (Hepatoprotectant) in the evening feed/water to support liver function. **Brand Example: Renaliv Liquid.**' }
+                    ];
+                }
+
+                const recommendationsHTML = recommendations.map(rec => `
+                    <li class="p-3 rounded-lg border border-gray-200 bg-white shadow-sm print:break-inside-avoid">
+                        <span class="font-bold text-teal-700">${rec.type}:</span> ${rec.desc}
+                    </li>
+                `).join('');
+
+
+                resultsDiv.innerHTML = `
+                    <div class="p-5 rounded-xl ${bgColor} shadow-xl border-2">
+                        <h4 class="text-2xl font-extrabold mb-2">Heat Stress Status: ${stressLevel}</h4>
+                        <p class="text-lg font-bold mb-3">Calculated THI: ${thi.toFixed(1)} (House Temp: ${tempC.toFixed(1)}$^\circ$C, RH: ${rh.toFixed(0)}%)</p>
+                    </div>
+                    
+                    <h4 class="text-xl font-bold text-gray-700 border-b pb-2 mb-4 mt-6">Recommended Management & Support (Layer Flocks)</h4>
+                    <ul class="space-y-3">
+                        ${recommendationsHTML}
+                    </ul>
+                `;
+            }
+
+            
+            function renderLightingSchedule() {
+                const tableBody = LIGHTING_SCHEDULE.map((item, index) => {
+                    const isStimulation = item.light_hrs.includes('+') || item.light_hrs.includes('11.00') || item.light_hrs.includes('14.00');
+                    const rowClass = isStimulation ? 'bg-yellow-100 font-semibold' : 'bg-white';
+                    
+                    if (item.week === 0) return ''; // Skip the Day 0-2 entry, often confusing to list as week 0.
+
+                    return `
+                        <tr class="${rowClass} border-b border-gray-200 print:break-inside-avoid">
+                            <td class="px-4 py-2 text-sm text-center">${item.week}</td>
+                            <td class="px-4 py-2 text-sm text-center">${item.days}</td>
+                            <td class="px-4 py-2 text-sm text-center">${item.bw_g}</td>
+                            <td class="px-4 py-2 text-sm font-bold text-teal-700">${item.light_hrs}</td>
+                            <td class="px-4 py-2 text-sm text-center">${item.lux}</td>
+                            <td class="px-4 py-2 text-sm">${item.lay_rate}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const html = `
+                    <div class="overflow-x-auto border border-gray-300 rounded-lg">
+                        <table class="min-w-full divide-y divide-gray-300">
+                            <thead class="bg-teal-200">
+                                <tr>
+                                    <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Age (Wks)</th>
+                                    <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Age (Days)</th>
+                                    <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Target BW (g)</th>
+                                    <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Light Hours (Duration)</th>
+                                    <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Intensity (lux)</th>
+                                    <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Laying Rate (%)</th>
+                                    </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                ${tableBody}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                document.getElementById('lighting-schedule-display').innerHTML = html;
+            }
+
+
+            function renderFeedFormulations() {
+                const container = document.getElementById('feed-formulation-display');
+                
+                // Manually define the extended Novogen specs for display
+                const allSpecs = [
+                    { name: 'Starter', data: feedFormulations.chick, phase: '0-5 Wks', cp: '20.0-21.0%', me: '2800-2900' },
+                    { name: 'Grower', data: feedFormulations.pullet, phase: '6-10 Wks', cp: '18.0-19.0%', me: '2900-3000' },
+                    { name: 'Developer', data: feedFormulations.developer, phase: '11-15 Wks', cp: '16.0-17.0%', me: '2700-2800' },
+                    { name: 'Pre-Lay', data: feedFormulations.prelay, phase: '16 Wks to 2%', cp: '16.0-17.0%', me: '2700-2750' },
+                    { name: 'Layer 1', data: feedFormulations.layer1, phase: '2% to 28 Wks', cp: '19.5% (adj.)', me: 'N/A' },
+                    { name: 'Layer 3', data: feedFormulations.layer3, phase: '45 to 70 Wks', cp: '18.0% (adj.)', me: 'N/A' },
+                    { name: 'Layer 4', data: feedFormulations.layer4, phase: '70 Wks+', cp: '17.5% (adj.)', me: 'N/A' },
+                ];
+                
+                const tableContent = allSpecs.map(spec => `
+                    <div class="bg-gray-50 p-5 rounded-xl border border-gray-200">
+                        <h4 class="text-xl font-bold text-teal-700 mb-3 flex justify-between">${spec.name}<span class="text-sm font-normal text-gray-500">${spec.phase}</span></h4>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div class="p-3 bg-white rounded border border-gray-100">
+                                <p class="text-sm font-medium text-gray-500">Crude Protein</p>
+                                <p class="text-lg font-semibold text-gray-800">${spec.cp}</p>
+                            </div>
+                            <div class="p-3 bg-white rounded border border-gray-100">
+                                <p class="text-sm font-medium text-gray-500">ME (kcal/kg)</p>
+                                <p class="text-lg font-semibold text-gray-800">${spec.me}</p>
+                            </div>
+                            <div class="p-3 bg-white rounded border border-gray-100">
+                                <p class="text-sm font-medium text-gray-500">Calcium Target (%)</p>
+                                <p class="text-lg font-semibold text-gray-800">${spec.data.calcium}</p>
+                            </div>
+                             <div class="p-3 bg-white rounded border border-gray-100">
+                                <p class="text-sm font-medium text-gray-500">Avail. Phosphorus (%)</p>
+                                <p class="text-lg font-semibold text-gray-800">${spec.data.availP}</p>
+                            </div>
+                            <div class="md:col-span-4 pt-2">
+                                <p class="text-xs font-semibold text-gray-700 border-t pt-2 mt-2">Key AA/Nutrient</p>
+                                <p class="text-sm text-gray-600">${spec.data.keyNutrients}</p>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                container.innerHTML = tableContent;
+            }
+
+            
+            function renderVaccinationSchedule() {
+                const tableBody = FULL_VACCINATION_SCHEDULE.map(item => {
+                    const isPulletPhase = item.ageDays <= 140;
+                    const phaseClass = isPulletPhase ? 'bg-teal-50 text-gray-700 font-semibold' : 'bg-gray-100 text-gray-600';
+                    
+                    return `
+                        <tr class="${phaseClass} border-b border-gray-200 print:break-inside-avoid">
+                            <td class="px-4 py-2 text-sm text-center">${item.ageWeeks}</td>
+                            <td class="px-4 py-2 text-sm text-center">${item.ageDays}</td>
+                            <td class="px-4 py-2 text-sm font-bold text-teal-700">${item.vaccine}</td>
+                            <td class="px-4 py-2 text-sm text-center">${item.route}</td>
+                            <td class="px-4 py-2 text-xs">${item.notes}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-teal-50 p-5 rounded-xl border-2 border-teal-300 shadow-lg mb-8 print:break-inside-avoid">
+                        <h4 class="text-xl font-extrabold text-teal-700 mb-3 flex items-center">
+                            <svg class="w-6 h-6 mr-2 text-teal-500" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M5.5 8a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0zm-.5-2a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zm.5 4a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0zM17 1H3a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V3a2 2 0 00-2-2zM3 17V3h14v14H3zm4-12h7a.5.5 0 010 1H7a.5.5 0 010-1zm0 3h7a.5.5 0 010 1H7a.5.5 0 010-1zm0 3h7a.5.5 0 010 1H7a.5.5 0 010-1z"/></svg>
+                            Comprehensive Layer Vaccination Schedule (0 - 122 Weeks)
+                        </h4>
+                        <p class="text-sm text-gray-600 mb-4">This table outlines a sample protocol for the full production cycle (Pullet + Laying Phase). Live boosters (DW) are staggered by ~10 weeks during the lay period. Consult local veterinary guidelines for specific product recommendations.</p>
+                        <div class="overflow-x-auto border border-gray-300 rounded-lg">
+                            <table class="min-w-full divide-y divide-gray-300">
+                                <thead class="bg-teal-200">
+                                    <tr>
+                                        <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Age (Wks)</th>
+                                        <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Age (Days)</th>
+                                        <th class="px-4 py-2 text-xs font-bold uppercase text-left text-teal-800">Vaccine / Disease</th>
+                                        <th class="px-4 py-2 text-xs font-bold uppercase text-center text-teal-800">Route</th>
+                                        <th class="px-4 py-2 text-xs font-bold uppercase text-left text-teal-800">Notes / Phase</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    ${tableBody}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }
+
+            
+            function renderDiseaseGuide() {
+                const container = document.getElementById('disease-guide-display');
+                
+                // 1. Add the new World-Class Management Pillars section
+                let html = WORLD_CLASS_PILLARS_HTML; 
+
+                // 2. Add the comprehensive vaccination schedule
+                html += renderVaccinationSchedule(); // Call the new function
+
+                // 3. Add the specific disease cards section header
+                html += `<h4 class="text-xl font-extrabold text-teal-700 mb-3 mt-6 border-t pt-6">Disease Specific Diagnosis and Treatment</h4>`;
+
+                // 4. Add the specific disease cards
+                html += LAYER_DISEASE_GUIDE.map(disease => {
+                    return `
+                        <div class="bg-white p-5 rounded-xl mb-6 border border-teal-200 shadow-md">
+                            <h4 class="text-xl font-bold text-teal-700 mb-3 flex items-center">
+                                <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                ${disease.name} <span class="ml-4 text-sm font-normal text-gray-500 bg-gray-100 px-3 py-1 rounded-full">Age: ${disease.age}</span>
+                            </h4>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-t pt-4">
+                                <!-- Signs & Symptoms -->
+                                <div class="p-3 bg-teal-50 rounded-lg border border-teal-100">
+                                    <p class="text-sm font-semibold text-teal-600 mb-1">Clinical Signs</p>
+                                    <p class="text-sm text-gray-700">${disease.signs}</p>
+                                </div>
+                                
+                                <!-- Post Mortem Lesions -->
+                                <div class="p-3 bg-teal-50 rounded-lg border border-teal-100">
+                                    <p class="text-sm font-semibold text-teal-600 mb-1">Post Mortem Lesions</p>
+                                    <p class="text-sm text-gray-700">${disease.lesions}</p>
+                                </div>
+                                
+                                <!-- Treatment -->
+                                <div class="p-3 bg-teal-50 rounded-lg border border-teal-100 md:col-span-1">
+                                    <p class="text-sm font-semibold text-teal-600 mb-1">Treatment Guideline</p>
+                                    <ul class="text-xs text-gray-700 space-y-2">
+                                        ${disease.treatment.map(t => `
+                                            <li class="border-l-2 pl-2 ${t.type === 'Etiologic' ? 'border-gray-500' : (t.type === 'Antimicrobial' || t.type === 'Antimycoplasmal' ? 'border-red-500' : 'border-blue-500')}">
+                                                <span class="font-bold">${t.type}:</span> ${t.generic}
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                
+                container.innerHTML = html;
+            }
+            
+            // --- FEED MIXER LOGIC (Adapted for Layers) ---
+            
+            function getIngredientData() {
+                const data = [];
+                let isValid = true;
+                document.querySelectorAll('.ingredient-row').forEach(row => {
+                    const id = row.dataset.id;
+                    const percentInput = document.getElementById(`percent-${id}`);
+                    const cpInput = document.getElementById(`cp-${id}`);
+                    const meInput = document.getElementById(`me-${id}`);
+                    const caInput = document.getElementById(`ca-${id}`); 
+                    const pInput = document.getElementById(`p-${id}`); 
+                    const costInput = document.getElementById(`cost-${id}`);
+
+                    const percent = parseFloat(percentInput.value) / 100 || 0;
+                    const cp = parseFloat(cpInput.value) || 0;
+                    const me = parseFloat(meInput.value) || 0;
+                    const ca = parseFloat(caInput.value) || 0; 
+                    const p = parseFloat(pInput.value) || 0; 
+                    const cost = parseFloat(costInput.value) || 0;
+                    const name = row.querySelector('.ingredient-name').textContent;
+                    
+                    if (isNaN(percent) || isNaN(cp) || isNaN(me) || isNaN(ca) || isNaN(p) || isNaN(cost)) {
+                        isValid = false;
+                    }
+                    
+                    data.push({
+                        id: id,
+                        name: name,
+                        percent: percent, // as decimal (0 to 1)
+                        cp: cp,
+                        me: me,
+                        ca: ca, // NEW
+                        p: p, // NEW
+                        cost: cost
+                    });
+                });
+                return { data, isValid };
+            }
+
+            function setupFeedMixer() {
+                const container = document.getElementById('feed-mixer-inputs');
+                let html = '';
+                
+                feedIngredients.forEach((ing, index) => {
+                    const cleanName = ing.name.replace(/[^a-zA-Z0-9]/g, '');
+                    const isFlexible = ing.name.includes('Maize') || ing.name.includes('Soybean Meal') || ing.name.includes('Limestone');
+
+                    html += `
+                        <tr class="ingredient-row" data-id="${cleanName}">
+                            <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900 ingredient-name">${ing.name}</td>
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <input type="number" id="cost-${cleanName}" data-key="cost" min="0" step="any" value="${ing.defaultCost.toFixed(2)}" class="input-cost w-full px-2 py-1 border rounded text-sm" oninput="calculateMix()">
+                            </td>
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <input type="number" id="cp-${cleanName}" data-key="cp" min="0" max="100" step="0.1" value="${ing.defaultCP.toFixed(2)}" class="input-cp w-full px-2 py-1 border rounded text-sm" oninput="calculateMix()">
+                            </td>
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <input type="number" id="me-${cleanName}" data-key="me" min="0" step="10" value="${ing.defaultME.toFixed(0)}" class="input-me w-full px-2 py-1 border rounded text-sm" oninput="calculateMix()">
+                            </td>
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <input type="number" id="ca-${cleanName}" data-key="ca" min="0" max="40" step="0.01" value="${ing.defaultCa.toFixed(2)}" class="input-ca w-full px-2 py-1 border rounded text-sm" oninput="calculateMix()">
+                            </td>
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <input type="number" id="p-${cleanName}" data-key="p" min="0" max="20" step="0.01" value="${ing.defaultAvailP.toFixed(2)}" class="input-p w-full px-2 py-1 border rounded text-sm" oninput="calculateMix()">
+                            </td>
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <input type="number" id="percent-${cleanName}" data-key="percent" min="0" max="100" step="0.01" value="${ing.initialPercent.toFixed(2)}" 
+                                class="input-percent w-full px-2 py-1 border rounded text-sm font-semibold ${isFlexible ? 'text-indigo-700' : 'text-gray-700'}" 
+                                oninput="calculateMix()"
+                                >
+                            </td>
+                        </tr>
+                    `;
+                });
+                container.innerHTML = html;
+            }
+            
+            function loadTargetPhase() {
+                const select = document.getElementById('mix-phase-select');
+                const phaseKey = select.value;
+
+                if (phaseKey === 'custom') return;
+
+                // Use the correct phase keys for lookup
+                const dataKey = phaseKey === 'chick' ? 'chick' : (phaseKey === 'pullet' ? 'pullet' : (phaseKey === 'prelay' ? 'prelay' : 'layer1'));
+                const data = feedFormulations[dataKey];
+                
+                // Safely update inputs, checking if elements exist
+                const targetCp = document.getElementById('mix-target-cp');
+                const targetMe = document.getElementById('mix-target-me');
+                const targetCa = document.getElementById('mix-target-ca');
+                const targetP = document.getElementById('mix-target-p');
+
+                if (targetCp) targetCp.value = data.targetCP.toFixed(1);
+                if (targetMe) targetMe.value = data.targetME.toFixed(0);
+                if (targetCa) targetCa.value = data.targetCa.toFixed(2);
+                if (targetP) targetP.value = data.targetP.toFixed(2);
+
+                if (targetCp && targetMe && targetCa && targetP) {
+                    calculateMix();
+                }
+            }
+
+            function loadSuggestedMix() {
+                const select = document.getElementById('mix-phase-select');
+                const phaseKey = select.value;
+
+                if (phaseKey === 'custom') {
+                    // Use a custom modal instead of alert
+                    document.getElementById('results-container').innerHTML = `
+                        <div class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
+                            <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm">
+                                <h4 class="text-lg font-bold text-teal-700 mb-4">Mixer Alert</h4>
+                                <p class="text-gray-600">Please select a production phase (Chick, Pullet, Pre-Lay, or Layer) before loading a suggested mix.</p>
+                                <button onclick="document.getElementById('results-container').innerHTML = ''" class="mt-4 px-4 py-2 bg-teal-600 text-white rounded hover:bg-teal-700">OK</button>
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                const mix = SUGGESTED_MIXES[phaseKey];
+                
+                // 1. Update targets (safe check needed here too, but less critical since this runs only in the mix tab)
+                document.getElementById('mix-target-cp').value = mix.targetCP.toFixed(1);
+                document.getElementById('mix-target-me').value = mix.targetME.toFixed(0);
+                document.getElementById('mix-target-ca').value = mix.targetCa.toFixed(2); // NEW
+                document.getElementById('mix-target-p').value = mix.targetP.toFixed(2); // NEW
+
+                // 2. Update ingredient percentages
+                document.querySelectorAll('.ingredient-row').forEach(row => {
+                    const id = row.dataset.id;
+                    const name = row.querySelector('.ingredient-name').textContent;
+                    
+                    const mixKey = name.replace(/[^a-zA-Z0-9]/g, '');
+
+                    if (mix.hasOwnProperty(mixKey)) {
+                        document.getElementById(`percent-${id}`).value = mix[mixKey].toFixed(2);
+                    }
+                });
+
+                // 3. Recalculate
+                calculateMix();
+            }
+            
+            function calculateMix() {
+                const { data, isValid } = getIngredientData();
+
+                let totalPercent = 0;
+                let totalCP = 0;
+                let totalME = 0;
+                let totalCa = 0; // NEW
+                let totalP = 0; // NEW
+                let totalCost = 0;
+                
+                const targetCpElement = document.getElementById('mix-target-cp');
+                const targetMeElement = document.getElementById('mix-target-me');
+                const targetCaElement = document.getElementById('mix-target-ca');
+                const targetPElement = document.getElementById('mix-target-p');
+
+                const targetCP = targetCpElement ? parseFloat(targetCpElement.value) : 0;
+                const targetME = targetMeElement ? parseFloat(targetMeElement.value) : 0;
+                const targetCa = targetCaElement ? parseFloat(targetCaElement.value) : 0;
+                const targetP = targetPElement ? parseFloat(targetPElement.value) : 0;
+                
+                if (!isValid) return;
+
+                data.forEach(i => {
+                    totalPercent += i.percent * 100;
+                    totalCP += i.cp * i.percent;
+                    totalME += i.me * i.percent;
+                    totalCa += i.ca * i.percent; // NEW
+                    totalP += i.p * i.percent; // NEW
+                    totalCost += i.cost * i.percent;
+                });
+
+                const cpTolerance = 0.5;
+                const meTolerance = 50;
+                const caTolerance = 0.1; // Tolerance for Ca is tighter in layers
+                const pTolerance = 0.05; // Tolerance for P
+
+                // --- 1. Percentage Check (No change) ---
+                const percentDisplay = document.getElementById('total-percent-display');
+                const percentAlertBox = document.getElementById('percent-alert');
+                
+                percentDisplay.textContent = `${totalPercent.toFixed(2)}%`;
+                document.getElementById('total-cost-display').textContent = `৳ ${totalCost.toFixed(2)}`;
+                
+                percentAlertBox.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'bg-yellow-100', 'text-yellow-800', 'bg-green-100', 'text-green-800');
+                
+                if (totalPercent > 99.99 && totalPercent < 100.01) {
+                    percentDisplay.classList.remove('text-red-600', 'text-yellow-600');
+                    percentDisplay.classList.add('text-green-600');
+                    percentAlertBox.textContent = 'Success! Batch total is 100%.';
+                    percentAlertBox.classList.add('bg-green-100', 'text-green-800');
+                    percentAlertBox.classList.remove('hidden');
+                } else if (totalPercent > 100) {
+                    percentDisplay.classList.remove('text-green-600', 'text-yellow-600');
+                    percentDisplay.classList.add('text-red-600');
+                    percentAlertBox.textContent = `OVER BY ${(totalPercent - 100).toFixed(2)}%! Please adjust percentages.`;
+                    percentAlertBox.classList.add('bg-red-100', 'text-red-800');
+                    percentAlertBox.classList.remove('hidden');
+                } else {
+                    percentDisplay.classList.remove('text-red-600', 'text-yellow-600');
+                    percentDisplay.classList.add('text-yellow-600');
+                    percentAlertBox.textContent = `UNDER BY ${(100 - totalPercent).toFixed(2)}%. Please add more ingredients.`;
+                    percentAlertBox.classList.add('bg-yellow-100', 'text-yellow-800');
+                    percentAlertBox.classList.remove('hidden');
+                }
+
+                // --- 2. Nutrient Check (UPDATED for Ca/P) ---
+                
+                document.getElementById('achieved-cp').querySelector('p:last-child').textContent = `${totalCP.toFixed(2)}%`;
+                document.getElementById('achieved-me').querySelector('p:last-child').textContent = `${totalME.toFixed(0)} kcal/kg`;
+                document.getElementById('achieved-ca').querySelector('p:last-child').textContent = `${totalCa.toFixed(2)}%`; // NEW
+                document.getElementById('achieved-p').querySelector('p:last-child').textContent = `${totalP.toFixed(2)}%`; // NEW
+
+                const nutrientAlertBox = document.getElementById('nutrient-alert');
+                nutrientAlertBox.classList.add('hidden');
+                nutrientAlertBox.classList.remove('bg-red-100', 'text-red-800', 'bg-green-100', 'text-green-800');
+
+                let nutrientAlerts = [];
+                let adjustmentAdvice = [];
+                let isOptimal = true;
+                
+                // --- CORE LOGIC FOR ADVICE ---
+
+                // 1. Check CP
+                if (Math.abs(totalCP - targetCP) > cpTolerance) {
+                    isOptimal = false;
+                    const diff = totalCP - targetCP;
+                    nutrientAlerts.push(`CP (${totalCP.toFixed(2)}%) is **${diff < 0 ? 'low' : 'high'}** (Tgt: ${targetCP.toFixed(1)}%).`);
+                    if (diff < 0) { // Low CP
+                        adjustmentAdvice.push({ type: 'Low', nutrient: 'Crude Protein', action: 'Increase', ingredients: ['Soybean Meal (SBM)', 'Fish Meal', 'Mustard Oil Cake (MOC)'] });
+                    } else { // High CP
+                        adjustmentAdvice.push({ type: 'High', nutrient: 'Crude Protein', action: 'Decrease', ingredients: ['Soybean Meal (SBM)', 'Fish Meal'] });
+                    }
+                }
+                
+                // 2. Check ME
+                if (Math.abs(totalME - targetME) > meTolerance) {
+                    isOptimal = false;
+                    const diff = totalME - targetME;
+                    nutrientAlerts.push(`ME (${totalME.toFixed(0)} kcal/kg) is **${diff < 0 ? 'low' : 'high'}** (Tgt: ${targetME.toFixed(0)} kcal/kg).`);
+                    if (diff < 0) { // Low ME
+                        adjustmentAdvice.push({ type: 'Low', nutrient: 'Metabolizable Energy', action: 'Increase', ingredients: ['Oil/Fat (Energy)', 'Maize (Corn)'] });
+                    } else { // High ME
+                        adjustmentAdvice.push({ type: 'High', nutrient: 'Metabolizable Energy', action: 'Decrease', ingredients: ['Oil/Fat (Energy)', 'Maize (Corn)'] });
+                    }
+                }
+                
+                // 3. Check Ca (NEW)
+                if (Math.abs(totalCa - targetCa) > caTolerance) {
+                    isOptimal = false;
+                    const diff = totalCa - targetCa;
+                    nutrientAlerts.push(`Ca (${totalCa.toFixed(2)}%) is **${diff < 0 ? 'low' : 'high'}** (Tgt: ${targetCa.toFixed(2)}%).`);
+                    if (diff < 0) { // Low Ca
+                         adjustmentAdvice.push({ type: 'Low', nutrient: 'Calcium', action: 'Increase', ingredients: ['Limestone (Ca Source)', 'Dicalcium Phosphate (DCP)'] });
+                    } else { // High Ca
+                        adjustmentAdvice.push({ type: 'High', nutrient: 'Calcium', action: 'Decrease', ingredients: ['Limestone (Ca Source)'] });
+                    }
+                }
+
+                // 4. Check P (NEW)
+                if (Math.abs(totalP - targetP) > pTolerance) {
+                    isOptimal = false;
+                    const diff = totalP - targetP;
+                    nutrientAlerts.push(`Avail. P (${totalP.toFixed(2)}%) is **${diff < 0 ? 'low' : 'high'}** (Tgt: ${targetP.toFixed(2)}%).`);
+                    if (diff < 0) { // Low P
+                         adjustmentAdvice.push({ type: 'Low', nutrient: 'Available Phosphorus', action: 'Increase', ingredients: ['Dicalcium Phosphate (DCP)', 'Fish Meal'] });
+                    } else { // High P
+                        adjustmentAdvice.push({ type: 'High', nutrient: 'Available Phosphorus', action: 'Decrease', ingredients: ['Dicalcium Phosphate (DCP)'] });
+                    }
+                }
+
+                // --- RENDERING RESULTS ---
+                const recommendationPanel = document.getElementById('mix-recommendation-panel');
+                const recommendationList = document.getElementById('mix-recommendation-list');
+                
+                if (nutrientAlerts.length > 0) {
+                    nutrientAlertBox.innerHTML = `**WARNING:** ${nutrientAlerts.join(' ')}`;
+                    nutrientAlertBox.classList.remove('hidden');
+                    nutrientAlertBox.classList.add('bg-red-100', 'text-red-800');
+                    recommendationPanel.classList.remove('hidden');
+
+                    recommendationList.innerHTML = adjustmentAdvice.map(advice => {
+                        const icon = advice.action === 'Increase' ? 
+                            '<svg class="w-4 h-4 text-green-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3.293 9.707a1 1 0 010-1.414l6-6a1 1 0 011.414 0l6 6a1 1 0 01-1.414 1.414L11 5.414V17a1 1 0 11-2 0V5.414l-4.293 4.293a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>' :
+                            '<svg class="w-4 h-4 text-red-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 10.293a1 1 0 010 1.414l-6 6a1 1 0 01-1.414 0l-6-6a1 1 0 111.414-1.414L9 14.586V3a1 1 0 112 0v11.586l4.293-4.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>';
+                        
+                        return `
+                            <li class="flex items-start p-2 border border-gray-100 rounded-md">
+                                ${icon}
+                                <div class="flex-1">
+                                    <span class="font-bold text-indigo-700">${advice.nutrient} is ${advice.type}.</span> 
+                                    To balance, consider **${advice.action}** the percentage of: ${advice.ingredients.join(', ')}.
+                                </div>
+                            </li>
+                        `;
+                    }).join('');
+
+                } else if (totalPercent > 99.99 && totalPercent < 100.01 && isOptimal) {
+                    // Success state
+                    nutrientAlertBox.textContent = `Nutrient targets achieved! Cost is ৳ ${totalCost.toFixed(2)}/kg.`;
+                    nutrientAlertBox.classList.remove('hidden');
+                    nutrientAlertBox.classList.add('bg-green-100', 'text-green-800');
+                    recommendationPanel.classList.add('hidden');
+                    
+                } else {
+                    // Total percentage error, but nutrients look okay relative to targets
+                    recommendationPanel.classList.add('hidden');
+                    // Nutrient alert box status already handled by % check logic
+                }
+            }
+
+
+            function toggleFinancialInputs() {
+                const includeCosts = document.getElementById(`${prefix}includeCosts`).checked;
+                const financialInputs = document.getElementById(`${prefix}financialInputs`);
+                
+                const requiredFields = ['salePricePerDozen', 'docCost', 'nonFeedCostPerBird', 'costPerBagBDT', 'eggsPerHenHoused'];
+
+                if (includeCosts) {
+                    financialInputs.classList.remove('opacity-0', 'max-h-0');
+                    financialInputs.classList.add('opacity-100', 'max-h-96', 'mt-4'); 
+                    requiredFields.forEach(id => document.getElementById(`${prefix}${id}`).required = true);
+                } else {
+                    financialInputs.classList.remove('opacity-100', 'max-h-96', 'mt-4');
+                    financialInputs.classList.add('opacity-0', 'max-h-0');
+                    requiredFields.forEach(id => document.getElementById(`${prefix}${id}`).required = false);
+                }
+            }
+
+            function printReport() {
+                // This triggers the browser's print dialog, allowing 'Save as PDF'
+                window.print();
+            }
+
+            // --- LAYER LOGIC ---
+
+            function generateLayerSchedule() {
+                // Collect inputs and validate... 
+                const numChicks = parseInt(document.getElementById(`${prefix}numChicks`).value);
+                const startDateStr = document.getElementById(`${prefix}startDate`).value;
+                const targetWeightGrams = parseFloat(document.getElementById(`${prefix}targetWeightGrams`).value);
+                const includeCosts = document.getElementById(`${prefix}includeCosts`).checked;
+                
+                // Financial inputs
+                const salePricePerDozen = parseFloat(document.getElementById(`${prefix}salePricePerDozen`).value);
+                const docCost = parseFloat(document.getElementById(`${prefix}docCost`).value);
+                const nonFeedCostPerBird = parseFloat(document.getElementById(`${prefix}nonFeedCostPerBird`).value);
+                const costPerBagBDT = parseFloat(document.getElementById(`${prefix}costPerBagBDT`).value);
+                const mortalityRateInput = parseFloat(document.getElementById(`${prefix}mortalityRate`).value) || 8.0; 
+                const eggsPerHenHoused = parseInt(document.getElementById(`${prefix}eggsPerHenHoused`).value) || 320; 
+
+                const startDate = new Date(startDateStr);
+                const isValid = validateInputs(startDate);
+
+                if (!isValid) return;
+
+                // Show loading state
+                toggleLoading(true, 'Generate Layer Plan');
+                document.getElementById('initial-message')?.remove();
+                
+                // Save data to localStorage 
+                if (document.getElementById(`${prefix}saveToStorage`).checked) {
+                    localStorage.setItem('layerPlannerData', JSON.stringify({
+                        numChicks, startDate: startDateStr, targetWeightGrams, includeCosts, salePricePerDozen, 
+                        docCost, nonFeedCostPerBird, costPerBagBDT, mortalityRate: mortalityRateInput, eggsPerHenHoused
+                    }));
+                }
+                
+                setTimeout(() => {
+                    // Core Production Calculations
+                    // Use a slightly adjusted total cumulative feed based on all 20 weeks now being calculated below:
+                    const totalFeedPerBird_20Wk_kg = 10.500; // Final 20 week value from the expanded schedule
+                    
+                    // For the 72 week financial model, we'll continue using the standard 45kg estimate for full cycle feed (Layer Feed consumption added later)
+                    const totalFeedPerBird_72Wk_kg = l_kpis.feedConsumption72Wk_kg; 
+                    
+                    const totalFeedFlock_kg = totalFeedPerBird_72Wk_kg * numChicks;
+                    const totalFeedFlock_tons = totalFeedFlock_kg / 1000;
+                    
+                    const survivalRate = 1 - (mortalityRateInput / 100);
+                    const survivngBirds = numChicks * survivalRate;
+                    
+                    // --- Area Calculations ---
+                    const finalBirdWeightKg = (targetWeightGrams / 1000) * 1.2; // Assuming 20% weight gain from 20 to 72 weeks
+                    const totalFinalFlockWeightKg = survivngBirds * finalBirdWeightKg;
+                    const requiredFinalAreaM2 = totalFinalFlockWeightKg / MAX_DENSITY_KG_PER_M2;
+
+                    // --- Brooding Calculation (NEW) ---
+                    const totalWattsRequired = numChicks * l_kpis.wattsPerChick;
+                    const num100WBulbs = Math.ceil(totalWattsRequired / l_kpis.bulbWattage);
+                    
+                    // --- Financial Calculations (72-Week Cycle) ---
+                    
+                    let costPerKgBDT = costPerBagBDT / 50; 
+                    const totalFeedCostBDT = totalFeedFlock_kg * costPerKgBDT;
+                    const totalDOCCostBDT = numChicks * docCost;
+                    const totalNonFeedCostPerBirdTotal = numChicks * nonFeedCostPerBird;
+                    const totalCostBDT = totalFeedCostBDT + totalDOCCostBDT + totalNonFeedCostPerBirdTotal;
+                    
+                    // Revenue based on Eggs per Hen Housed (EHH)
+                    const totalEggsProduced = numChicks * eggsPerHenHoused; // Based on Hen Housed, so use initial chick count
+                    const totalDozensProduced = totalEggsProduced / 12;
+                    const totalRevenueBDT = totalDozensProduced * salePricePerDozen;
+                    
+                    const netProfitLossBDT = totalRevenueBDT - totalCostBDT;
+
+                    // Break-Even Price per Dozen
+                    const breakEvenPricePerDozen = totalCostBDT / totalDozensProduced;
+                    
+                    // Break-Even Feed Cost per Egg (FCR equivalent)
+                    const feedCostPerEggBDT = (totalFeedCostBDT / totalEggsProduced); // BDT/Egg
+                    
+                    // FIX for ReferenceError in previous step.
+                    const breakEvenFeedPricePerKg = costPerKgBDT * (totalRevenueBDT - totalDOCCostBDT - totalNonFeedCostPerBirdTotal) / totalRevenueBDT;
+
+
+                    let htmlContent = generateLayerHTML(
+                        startDate, totalFeedFlock_tons, numChicks, targetWeightGrams, survivalRate, mortalityRateInput, 
+                        includeCosts, totalRevenueBDT, totalCostBDT, netProfitLossBDT, breakEvenPricePerDozen, 
+                        totalDozensProduced, 
+                        docCost, nonFeedCostPerBird, eggsPerHenHoused, salePricePerDozen, 
+                        totalEggsProduced, requiredFinalAreaM2, totalFeedCostBDT, feedCostPerEggBDT,
+                        totalWattsRequired, num100WBulbs
+                    );
+                    
+                    document.getElementById('results-container').innerHTML = htmlContent;
+                    toggleLoading(false, 'Generate Layer Plan');
+                }, 800);
+            }
+
+
+            function generateLayerHTML(
+                startDate, totalFeedFlock_tons, numChicks, targetWeightGrams, survivalRate, mortalityRate, 
+                includeCosts, totalRevenueBDT, totalCostBDT, netProfitLossBDT, breakEvenPricePerDozen, 
+                totalDozensProduced, 
+                docCost, nonFeedCostPerBird, eggsPerHenHoused, salePricePerDozen, totalEggsProduced, 
+                requiredFinalAreaM2, totalFeedCostBDT, feedCostPerEggBDT,
+                totalWattsRequired, num100WBulbs
+            ) {
+                let htmlContent = '';
+                let currentDay = 0;
+                
+                const survivalRatePercentage = (survivalRate) * 100;
+                
+                // 1. Summary Card (Teal background)
+                htmlContent += `<div class="bg-teal-100 p-6 rounded-xl mb-8 card-shadow border-2 border-teal-500 print:break-inside-avoid">
+                    <h2 class="text-2xl font-bold text-teal-800 mb-4 flex items-center">
+                        <svg class="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.144 1.328l.195-.084A1 1 0 004 18h12a1 1 0 00.949-.691l.195.084a1 1 0 001.144-1.328l-7-14zM10 4.143L16 16H4L10 4.143zM10 12a1 1 0 100-2 1 1 0 000 2zM10 16a1 1 0 100-2 1 1 0 000 2z"/></svg>
+                        Layer Cycle Summary (Target 72 Weeks)
+                    </h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-center">
+                    <div class="p-3 bg-white rounded-lg border border-teal-200"><p class="text-sm font-medium text-gray-500">Flock Size</p><p class="text-2xl font-extrabold text-teal-600">${numChicks.toLocaleString()} Birds</p></div>
+                    <div class="p-3 bg-white rounded-lg border border-teal-200"><p class="text-sm font-medium text-gray-500">Total Feed Estimate (72 Wks)</p><p class="text-2xl font-extrabold text-teal-600">${totalFeedFlock_tons.toFixed(2)} Metric Tons</p><p class="text-xs text-gray-400">(${l_kpis.feedConsumption72Wk_kg.toFixed(1)} kg/hen)</p></div>
+                    <div class="p-3 bg-white rounded-lg border border-teal-200"><p class="text-sm font-medium text-gray-500">Target Pullet Weight @ 20 Wks</p><p class="text-2xl font-extrabold text-teal-600">${(targetWeightGrams / 1000).toFixed(2)} kg</p><p class="text-xs text-gray-400">Survival Rate: ${survivalRatePercentage.toFixed(1)}%</p></div>
+                    <div class="p-3 bg-white rounded-lg border border-teal-200"><p class="text-sm font-medium text-gray-500">Target Eggs Per Hen Housed</p><p class="text-2xl font-extrabold text-teal-600">${eggsPerHenHoused.toLocaleString()} Eggs</p><p class="text-xs text-gray-400">Total Production: ${(totalEggsProduced / 1000).toFixed(1)} Thousand Eggs</p></div>
+                    </div>
+                    
+                    <h3 class="text-xl font-semibold text-teal-700 mt-6 mb-2 border-t pt-4">House Area & Brooding Requirements</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-center">
+                        <div class="p-3 bg-white rounded-lg border border-teal-200 sm:col-span-2">
+                            <p class="text-sm font-medium text-teal-700">Minimum Final Lay House Area</p>
+                            <p class="text-2xl font-extrabold text-teal-800">${requiredFinalAreaM2.toFixed(1)} $\text{m}^2$</p>
+                            <p class="text-xs text-gray-400">(Based on max 25 kg/m² density)</p>
+                        </div>
+                        <div class="p-3 bg-white rounded-lg border border-teal-200 sm:col-span-2">
+                            <p class="text-sm font-medium text-teal-700">Initial Brooding Heat Requirement</p>
+                            <p class="text-2xl font-extrabold text-teal-800">${totalWattsRequired.toLocaleString()} Watts Total</p>
+                            <p class="text-xs text-gray-400">Approx. **${num100WBulbs}** x 100W Incandescent Bulbs needed.</p>
+                        </div>
+                    </div>
+                </div>`;
+                
+                // 2. P&L and Break-Even Card (Blue retained for Financials/Profit)
+                if (includeCosts) {
+                    htmlContent += `<div class="bg-blue-100 p-6 rounded-xl mb-8 card-shadow border-2 border-blue-500 print:break-inside-avoid"><h2 class="text-2xl font-bold text-blue-800 mb-4 flex items-center"><svg class="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M10.828 2.219a.5.5 0 00-.656 0L4.35 6.94a.5.5 0 00.328.883h10.643a.5.5 0 00.328-.883l-5.822-4.721zM10 18a8 8 0 100-16 8 8 0 000 16zM7 11a1 1 0 100 2h6a1 1 0 100-2H7z"/></svg>Financial Analysis (BDT ৳) - 72 Week Cycle</h2><h3 class="text-xl font-semibold text-blue-700 mb-4 border-b pb-2">Profit & Loss Summary</h3><div class="grid grid-cols-1 md:grid-cols-3 gap-6"><div class="p-4 bg-white rounded-lg border border-blue-200"><p class="text-sm font-medium text-gray-500">Total Estimated Revenue</p><p class="text-2xl font-extrabold text-blue-600">৳ ${totalRevenueBDT.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p><p class="text-xs text-gray-500">(${(totalDozensProduced).toLocaleString(undefined, { maximumFractionDigits: 0 })} Dozens @ ৳ ${salePricePerDozen.toFixed(2)}/dozen)</p></div><div class="p-4 bg-white rounded-lg border border-blue-200"><p class="text-sm font-medium text-gray-500">Total Estimated Cost</p><p class="text-2xl font-extrabold text-red-600">৳ ${totalCostBDT.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p><p class="text-xs text-gray-500">(${numChicks.toLocaleString()} birds for 72 weeks)</p></div><div class="p-4 rounded-lg border ${netProfitLossBDT >= 0 ? 'bg-green-200 border-green-400' : 'bg-red-200 border-red-400'}"><p class="text-sm font-medium ${netProfitLossBDT >= 0 ? 'text-green-800' : 'text-red-800'}">Net Profit / Loss</p><p class="text-2xl font-extrabold ${netProfitLossBDT >= 0 ? 'text-green-800' : 'text-red-800'}">৳ ${netProfitLossBDT.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p><p class="text-xs text-gray-700">${netProfitLossBDT >= 0 ? 'Projected Profit' : 'Projected Loss'}</p></div></div><h3 class="text-xl font-semibold text-blue-700 mb-4 border-b pt-6 pb-2 mt-6">Cost & Break-Even Analysis</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div class="p-3 bg-white rounded border border-blue-200"><p class="text-sm font-medium text-gray-500">Break-Even Sale Price</p><p class="text-lg font-bold text-blue-700">৳ ${breakEvenPricePerDozen.toFixed(2)} / Dozen</p><p class="text-xs text-gray-400">Needed to cover all costs.</p></div><div class="p-3 bg-white rounded border border-blue-200"><p class="text-sm font-medium text-gray-500">Feed Cost per Egg</p><p class="text-lg font-bold text-blue-700">৳ ${feedCostPerEggBDT.toFixed(2)} / Egg</p><p class="text-xs text-gray-400">A key performance metric.</p></div><div class="md:col-span-2 mt-4"><h4 class="text-md font-semibold text-blue-600 mb-2">Cost Breakdown per Chick Housed (Total: ৳ ${(totalCostBDT / numChicks).toFixed(2)} / 72 Wk)</h4><ul class="text-sm text-gray-600 grid grid-cols-1 sm:grid-cols-3"><li><span class="font-bold text-red-600">Feed Cost:</span> ৳ ${(totalFeedCostBDT / numChicks).toFixed(2)}</li><li><span class="font-bold text-red-600">DOC Cost:</span> ৳ ${docCost.toFixed(2)}</li><li><span class="font-bold text-red-600">Other Costs:</span> ৳ ${nonFeedCostPerBird.toFixed(2)}</li></ul></div></div></div>`;
+                }
+
+                // 3. Print Button
+                htmlContent += `<div class="text-center mb-8" id="download-btn-wrapper"><button onclick="printReport()" class="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition duration-200 shadow-lg hover:shadow-xl flex items-center justify-center mx-auto"><svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2z"></path></svg>Download PDF Report</button></div>`;
+
+                // 4. Weekly Schedule (Teal background)
+                LAYER_SCHEDULE_WEEKS_FULL.forEach(weekData => {
+                    const weekStartDay = currentDay + 1;
+                    currentDay = weekData.daysOffset; 
+                    const weekStartDate = addDays(startDate, weekStartDay - 1);
+                    const weekEndDate = addDays(startDate, currentDay - 1);
+                    // Calculate based on the full continuous weekly data
+                    const feedConsumption_kg = (weekData.avgDailyFeedPerBird_g / 1000) * 7 * numChicks; 
+                    const cumFeedConsumption_kg = weekData.cumFeedPerBird_kg * numChicks;
+
+                    // Ensure supplements and tasks are arrays before calling map
+                    const supplementsHTML = (weekData.supplements || []).map(sup => `<div class="flex items-start"><svg class="w-4 h-4 mt-1 mr-2 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"></path><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h.01a1 1 0 100-2H10zm3 0a1 1 0 000 2h.01a1 1 0 100-2H13z" clip-rule="evenodd"></path></svg><p class="text-sm text-gray-600"><span class="font-medium text-blue-700">${sup.type}:</span> ${sup.desc}</p></div>`).join('');
+                    
+                    const tasksHTML = (weekData.tasks || []).map(task => {const taskDate = addDays(startDate, task.day - 1);let icon = '';let color = '';if (task.type === 'Vaccination') {icon = `<svg class="w-5 h-5 mr-2 text-red-500" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M5.5 8a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0zm-.5-2a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zm.5 4a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0zM17 1H3a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V3a2 2 0 00-2-2zM3 17V3h14v14H3zm4-12h7a.5.5 0 010 1H7a.5.5 0 010-1zm0 3h7a.5.5 0 010 1H7a.5.5 0 010-1zm0 3h7a.5.5 0 010 1H7a.5.5 0 010-1z"/></svg>`;color = 'text-red-700 bg-red-100 border-red-400';} else if (task.type === 'Health') {icon = `<svg class="w-5 h-5 mr-2 text-blue-600" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 2a8 8 0 100 16 8 8 0 000-16zM9 11a1 1 0 11-2 0 1 1 0 012 0zm3 0a1 1 0 11-2 0 1 1 0 012 0zM10 14a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"></path></svg>`;color = 'text-blue-700 bg-blue-100 border-blue-400';} else {icon = `<svg class="w-5 h-5 mr-2 text-green-600" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-3.5-7.5a.5.5 0 011 0V13h.5a.5.5 0 010 1H7.5a.5.5 0 010-1H8v-2.5a.5.5 0 01-.5-.5zM12 9a1 1 0 100-2 1 1 0 000 2zm-1 4a1 1 0 102 0 1 1 0 00-2 0z" clip-rule="evenodd"></path></svg>`;color = 'text-green-700 bg-green-100 border-green-400';}return `<div class="flex items-start mb-3 p-3 rounded-lg border ${color} transition duration-150 hover:shadow-md"><div class="flex-shrink-0 pt-1">${icon}</div><div><p class="text-sm font-bold text-gray-800">Day ${task.day} (${formatDate(taskDate)}) - ${task.type}</p><p class="text-sm text-gray-600">${task.desc}</p></div></div>`;}).join('');
+
+                    htmlContent += `<div class="bg-white rounded-xl mb-6 overflow-hidden card-shadow print:break-inside-avoid"><div class="bg-teal-500 p-4 text-white"><h3 class="text-xl font-bold flex items-center justify-between"><span>Week ${weekData.week}: Day ${weekData.days} (Pullet Rearing)</span><span class="text-sm font-normal bg-teal-700 px-3 py-1 rounded-full">${formatDate(weekStartDate)} - ${formatDate(weekEndDate)}</span></h3></div><div class="p-5 md:p-6 grid grid-cols-1 lg:grid-cols-4 gap-6"><div class="lg:col-span-2 grid grid-cols-1 xl:grid-cols-2 gap-6"><div><h4 class="text-lg font-semibold text-gray-700 border-b pb-2 mb-4">Key Management & Vaccination</h4>${tasksHTML}</div><div class="lg:col-span-1 border-t pt-4 xl:border-t-0 xl:border-l xl:pl-6 xl:pt-0 border-gray-200"><h4 class="text-lg font-semibold text-gray-700 border-b pb-2 mb-4">Recommended Supplements/Prophylaxis</h4><div class="space-y-3 mb-6">${supplementsHTML}</div><h4 class="text-lg font-semibold text-gray-700 border-b pb-2 mt-6 mb-4">Pullet Health Notes</h4><div class="space-y-3 mb-6"><div class="flex items-start"><svg class="w-4 h-4 mt-1 mr-2 text-orange-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zM8 11a1 1 0 11-2 0 1 1 0 012 0zm5 0a1 1 0 11-2 0 1 1 0 012 0zM10 14a1 1 0 100-2 1 1 0 000 2z"/></svg><p class="text-sm text-gray-600"><span class="font-medium text-orange-700">Threats:</span> ${weekData.threats.join(', ')}</p></div><div class="flex items-start"><svg class="w-4 h-4 mt-1 mr-2 text-teal-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 2a8 8 0 100 16 8 8 0 000-16zM9 11a1 1 0 11-2 0 1 1 0 012 0zm3 0a1 1 0 11-2 0 1 1 0 012 0zM10 14a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"></path></svg><p class="text-sm text-gray-600"><span class="font-medium text-teal-700">Vax/Meds:</span> ${weekData.vaxNotes}</p></div></div></div><div class="lg:col-span-1 border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-6 border-gray-200"><h4 class="text-lg font-semibold text-gray-700 border-b pb-2 mb-4">Feed & Target Performance</h4><div class="space-y-4"><div class="p-3 bg-gray-50 rounded-lg border border-gray-200"><p class="text-xs font-medium text-gray-500">Recommended Feed Type</p><p class="text-base font-semibold text-teal-600">${weekData.feedType}</p></div><div class="p-3 bg-gray-50 rounded-lg border border-gray-200"><p class="text-xs font-medium text-gray-500">Target Cumulative Feed per Bird</p><p class="text-base font-semibold text-gray-800">${weekData.cumFeedPerBird_kg.toFixed(3)} kg</p></div><div class="p-3 bg-gray-50 rounded-lg border border-gray-200"><p class="text-xs font-medium text-gray-500">Target Bird Weight (End of Week)</p><p class="text-base font-semibold text-gray-800">${weekData.targetWeight_g.toFixed(0)} grams</p></div><div class="p-3 bg-teal-50 rounded-lg border border-teal-200"><p class="text-xs font-medium text-teal-700">Flock Feed Requirement (This Week)</p><p class="text-xl font-bold text-teal-800">${(feedConsumption_kg / 1000).toFixed(2)} Metric Tons</p><p class="text-xs text-gray-400">(${feedConsumption_kg.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg)</p></div><div class="p-3 bg-teal-50 rounded-lg border border-teal-200"><p class="text-xs font-medium text-teal-700">Flock Cumulative Feed Requirement</p><p class="text-xl font-bold text-teal-800">${(cumFeedConsumption_kg / 1000).toFixed(2)} Metric Tons</p><p class="text-xs text-gray-400">(${cumFeedConsumption_kg.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg)</p></div></div></div></div></div>`;
+                });
+
+                // Laying Phase Summary Card (Teal background)
+                htmlContent += `<div class="bg-teal-50 p-6 rounded-xl mb-8 card-shadow border-2 border-teal-400 print:break-inside-avoid">
+                    <h3 class="text-2xl font-bold text-teal-800 mb-4 flex items-center"><svg class="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-4a2 2 0 11-4 0 2 2 0 014 0zm-2 5a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2h-2z" clip-rule="evenodd"></path></svg>Laying Phase Summary (Week 23 - 72)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                        <div class="p-3 bg-white rounded-lg border border-gray-200">
+                            <p class="text-sm font-medium text-gray-500">Target Peak Production</p>
+                            <p class="text-2xl font-extrabold text-teal-600">${(l_kpis.targetPeakProduction * 100).toFixed(0)}% Hen-Day</p>
+                        </div>
+                         <div class="p-3 bg-white rounded-lg border border-gray-200">
+                            <p class="text-sm font-medium text-gray-500">Target Age at 50% Lay</p>
+                            <p class="text-2xl font-extrabold text-teal-600">${l_kpis.targetAgeAt50PercentLay} Days</p>
+                        </div>
+                        <div class="p-3 bg-white rounded-lg border border-gray-200">
+                            <p class="text-sm font-medium text-gray-500">Daily Feed Intake (Avg)</p>
+                            <p class="text-2xl font-extrabold text-teal-600">~110 grams</p>
+                        </div>
+                    </div>
+                    <p class="text-sm text-gray-600 mt-4">The successful rearing phase (Week 1-20) dictates performance during the laying phase. Strict **body weight control** and **vaccination compliance** are the primary goals to ensure peak production is reached and maintained.</p>
+                </div>`;
+
+
+                return htmlContent;
+            }
+
+            // --- UTILITY FUNCTIONS ---
+
+            function toggleLoading(isLoading, defaultText) {
+                const btn = document.getElementById(`${prefix}generateBtn`);
+                const btnText = document.getElementById(`${prefix}btnText`);
+                const btnSpinner = document.getElementById(`${prefix}btnSpinner`);
+                
+                btn.disabled = isLoading;
+                if (isLoading) {
+                    btnText.textContent = 'Calculating...';
+                    btnSpinner.classList.remove('hidden');
+                } else {
+                    btnText.textContent = defaultText;
+                    btnSpinner.classList.add('hidden');
+                }
+            }
+
+            function validateInputs(startDate) {
+                let isValid = true;
+                
+                toggleFinancialInputs();
+
+                // Generic check for common inputs
+                const numChicks = parseInt(document.getElementById(`${prefix}numChicks`).value);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0); 
+
+                if (isNaN(numChicks) || numChicks <= 0) {
+                    document.getElementById(`${prefix}chicksError`).classList.remove('hidden');
+                    isValid = false;
+                } else {
+                    document.getElementById(`${prefix}chicksError`).classList.add('hidden');
+                }
+                
+                if (isNaN(startDate.getTime()) || startDate < today) {
+                    document.getElementById(`${prefix}dateError`).classList.remove('hidden');
+                    isValid = false;
+                } else {
+                    document.getElementById(`${prefix}dateError`).classList.add('hidden');
+                }
+
+                // Layer specific validation
+                const targetWeightGrams = parseFloat(document.getElementById(`${prefix}targetWeightGrams`).value);
+                if (isNaN(targetWeightGrams) || targetWeightGrams < 1000) {
+                    document.getElementById(`${prefix}weightError`).classList.remove('hidden');
+                    isValid = false;
+                } else {
+                    document.getElementById(`${prefix}weightError`).classList.add('hidden');
+                }
+                
+                // Financial Validation (only if checked)
+                if (document.getElementById(`${prefix}includeCosts`).checked) {
+                    const financeFields = {
+                        'l_salePricePerDozen': 'l_salePriceError', 'l_docCost': 'l_docCostError', 'l_nonFeedCostPerBird': 'l_nonFeedCostPerBird', 
+                        'l_costPerBagBDT': 'l_costPerBagError', 'l_mortalityRate': 'l_mortalityError', 'l_eggsPerHenHoused': 'l_ehhError'
+                    };
+
+                    for (const [inputId, errorId] of Object.entries(financeFields)) {
+                        const inputElement = document.getElementById(inputId);
+                        const errorElement = document.getElementById(errorId);
+                        
+                        const isInvalid = isNaN(parseFloat(inputElement.value)) || (parseFloat(inputElement.value) < 0) || 
+                                           (!inputId.includes('nonFeedCostPerBird') && parseFloat(inputElement.value) <= 0);
+
+                        if (inputElement && isInvalid) {
+                            errorElement.classList.remove('hidden');
+                            isValid = false;
+                        } else if (inputElement) {
+                            errorElement.classList.add('hidden');
+                        }
+                    }
+                }
+                return isValid;
+            }
+
+            // Utility function to add days to a Date object.
+            function addDays(date, days) {
+                const result = new Date(date);
+                result.setDate(result.getDate() + days);
+                return result;
+            }
+
+            // Utility function to format date nicely.
+            function formatDate(date) {
+                return date.toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric'
+                });
+            }
+        })();
+    </script>
+
+</body>
+</html>
